@@ -1,0 +1,53 @@
+======================================================================
+RAPPORT DE JOINTURES - genere le 2026-11-25
+======================================================================
+
+1. LECTURE DES FICHIERS
+  Referentiel 245 | Parcoursup 3925 etab. (13644 formations) | InserSup 321 | SISE 113 | Loyers 34980 communes
+
+2. PERIMETRE
+  Etablissements dans le perimetre (referentiel U InserSup U SISE) : 376
+    dont dans Parcoursup : 230
+  Etablissements Parcoursup seul (hors perimetre) : 3695
+  -> ecrits dans hors_perimetre_parcoursup.csv (3695 lignes)
+
+3. JOINTURES ETABLISSEMENT (partant de la liste des UAI du perimetre)
+  base                   376 lignes
+  referentiel            376 -> 376 lignes | 245 correspondances (65.2%) | 131 sans correspondance
+  parcoursup             376 -> 376 lignes | 230 correspondances (61.2%) | 146 sans correspondance
+  insersup               376 -> 376 lignes | 321 correspondances (85.4%) | 55 sans correspondance
+  sise                   376 -> 376 lignes | 113 correspondances (30.1%) | 263 sans correspondance
+  Coordonnees incompletes (referentiel) ignorees pour 7 etablissement(s) : 0310153Y, 0690173N, 0730858L, 0751794T, 0922369A, 0941111X, 0941954N
+
+4. JOINTURE LOYERS (code commune)
+  loyers                 376 -> 376 lignes | 257 correspondances (68.4%) | 119 sans correspondance
+  Etablissements sans code commune : 112
+  Codes commune absents de la Carte des loyers : 97607, 98738, 98818, 99126, 99127, 99134, 99301
+    (communes d'outre-mer ou etrangeres, non couvertes par la source)
+
+5. FORMATIONS ET INDICATEURS PAR DISCIPLINE
+  Formations Parcoursup : 13644 au total, 3080 dans le perimetre
+  insersup_discipline    3080 -> 3080 lignes | 460 correspondances (14.9%)
+  sise_discipline        3080 -> 3080 lignes | 642 correspondances (20.8%)
+  Niveau d'appariement :
+    etablissement  2425
+    discipline     655
+
+6. CONTROLES
+  UAI uniques dans le dataset : OK (376)
+  Couverture : referentiel 245 | parcoursup 230 | insersup 321 | sise 113 | loyers 257
+  Etablissements avec les 4 blocs (selectivite, insertion, diplomes, loyers) : 77
+  Etablissements sans coordonnees : 64
+  Ecart referentiel/Parcoursup > 50 km : 0 etablissements sur 156 (souvent legitime : plusieurs sites)
+          8 km  0310156B  TBS Education
+          7 km  0781944P  Université de Versailles Saint-Quentin-en-Yvelines
+          5 km  0753547Y  ESCP Business School
+          4 km  0922455U  CESI
+          4 km  0542493S  Université de Lorraine
+  Etablissements dans InserSup ET SISE : 105
+  (pas de controle numerique : sortants InserSup et diplomes SISE n'ont pas le meme perimetre)
+
+7. CONSTRUCTION DU JSON
+  dataset_enseignement_superieur_2022.json : 376 etablissements, 3080 formations, 4.8 Mo
+  etablissements_2022.geojson : 312 points
+  schema_dataset.json ecrit

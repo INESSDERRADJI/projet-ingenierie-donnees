@@ -1,0 +1,1356 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.org/schema/dataset_enseignement_superieur_2022.json",
+ "title": "Etablissements de l'enseignement superieur : selectivite, insertion, loyers (2022)",
+ "description": "Schema du jeu de donnees produit par 02_jointures_json.py. Les blocs null signifient que la source ne contient pas l'etablissement (voir etablissements[].couverture).",
+ "type": "object",
+ "required": [
+  "metadonnees",
+  "etablissements"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "metadonnees": {
+   "type": "object",
+   "description": "Description du jeu de donnees, de ses sources, methodes et limites",
+   "required": [
+    "titre",
+    "description",
+    "version",
+    "date_generation",
+    "annee_reference",
+    "langue",
+    "auteurs",
+    "licence_dataset",
+    "sources",
+    "methodes",
+    "limites_connues",
+    "statistiques"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "titre": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string"
+    },
+    "version": {
+     "type": "string"
+    },
+    "date_generation": {
+     "type": "string",
+     "format": "date"
+    },
+    "annee_reference": {
+     "type": "integer"
+    },
+    "langue": {
+     "type": "string"
+    },
+    "auteurs": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "licence_dataset": {
+     "type": "string"
+    },
+    "sources": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "id",
+       "nom",
+       "url",
+       "licence",
+       "fichier_harmonise"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "nom": {
+        "type": "string"
+       },
+       "url": {
+        "type": "string"
+       },
+       "licence": {
+        "type": "string"
+       },
+       "fichier_harmonise": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "methodes": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     }
+    },
+    "limites_connues": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "statistiques": {
+     "type": "object",
+     "additionalProperties": true
+    }
+   }
+  },
+  "etablissements": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "uai",
+     "identite",
+     "couverture",
+     "selectivite",
+     "insertion",
+     "diplomes",
+     "marche_locatif",
+     "indicateurs_calcules",
+     "formations"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "uai": {
+      "type": "string",
+      "pattern": "^[0-9]{7}[A-Z]$",
+      "description": "Code UAI principal de l'etablissement (identifiant unique)"
+     },
+     "identite": {
+      "type": "object",
+      "description": "Identite et localisation",
+      "properties": {
+       "nom": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Nom de l'etablissement"
+       },
+       "nom_court": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Nom court"
+       },
+       "sigle": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Sigle"
+       },
+       "type_etablissement": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Type (Universite, Ecole...)"
+       },
+       "statut": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "public / prive (referentiel)"
+       },
+       "statut_juridique": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Statut juridique"
+       },
+       "site_web": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Site web"
+       },
+       "id_paysage": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Identifiant Paysage"
+       },
+       "anciens_uai": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Anciens codes UAI"
+       },
+       "uai_secondaire": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Second code UAI"
+       },
+       "adresse": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Adresse"
+       },
+       "code_postal": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Code postal"
+       },
+       "commune": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Commune"
+       },
+       "code_commune": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Code commune INSEE (5 caracteres)"
+       },
+       "code_departement": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Code departement"
+       },
+       "departement": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Departement"
+       },
+       "code_region": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Code region"
+       },
+       "region": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Region"
+       },
+       "latitude": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "description": "Latitude WGS84",
+        "minimum": -90,
+        "maximum": 90
+       },
+       "longitude": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "description": "Longitude WGS84",
+        "minimum": -180,
+        "maximum": 180
+       },
+       "inscrits": {
+        "type": "object",
+        "description": "Effectifs inscrits (referentiel)",
+        "properties": {
+         "2022_23": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Inscrits 2022-23",
+          "minimum": 0
+         },
+         "2023_24": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Inscrits 2023-24",
+          "minimum": 0
+         },
+         "2024_25": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Inscrits 2024-25",
+          "minimum": 0
+         }
+        },
+        "required": [
+         "2022_23",
+         "2023_24",
+         "2024_25"
+        ],
+        "additionalProperties": false
+       },
+       "provenance": {
+        "type": "object",
+        "description": "Provenance de l'identite",
+        "properties": {
+         "source": {
+          "type": "string",
+          "description": "referentiel ou complement"
+         },
+         "methode": {
+          "type": "string",
+          "description": "Methode"
+         },
+         "origine_nom": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Source du nom"
+         },
+         "origine_commune": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Source de la commune"
+         },
+         "origine_coordonnees": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Source des coordonnees"
+         }
+        },
+        "required": [
+         "source",
+         "methode",
+         "origine_nom",
+         "origine_commune",
+         "origine_coordonnees"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "required": [
+       "nom",
+       "nom_court",
+       "sigle",
+       "type_etablissement",
+       "statut",
+       "statut_juridique",
+       "site_web",
+       "id_paysage",
+       "anciens_uai",
+       "uai_secondaire",
+       "adresse",
+       "code_postal",
+       "commune",
+       "code_commune",
+       "code_departement",
+       "departement",
+       "code_region",
+       "region",
+       "latitude",
+       "longitude",
+       "inscrits",
+       "provenance"
+      ],
+      "additionalProperties": false
+     },
+     "couverture": {
+      "type": "object",
+      "description": "Sources dans lesquelles l'etablissement a ete retrouve",
+      "properties": {
+       "referentiel": {
+        "type": "boolean"
+       },
+       "parcoursup": {
+        "type": "boolean"
+       },
+       "insersup": {
+        "type": "boolean"
+       },
+       "sise": {
+        "type": "boolean"
+       },
+       "loyers": {
+        "type": "boolean"
+       },
+       "coordonnees": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "referentiel",
+       "parcoursup",
+       "insersup",
+       "sise",
+       "loyers",
+       "coordonnees"
+      ],
+      "additionalProperties": false
+     },
+     "selectivite": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "description": "Selectivite (Parcoursup)",
+      "properties": {
+       "nb_formations": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "description": "Nombre de formations Parcoursup",
+        "minimum": 0
+       },
+       "nb_formations_selectives": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "description": "dont formations selectives",
+        "minimum": 0
+       },
+       "part_formations_selectives_pct": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "description": "Part de formations selectives (%)",
+        "minimum": 0,
+        "maximum": 100
+       },
+       "capacite_totale": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "description": "Somme des capacites",
+        "minimum": 0
+       },
+       "nb_candidats_total": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "description": "Somme des candidats",
+        "minimum": 0
+       },
+       "nb_propositions_total": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "description": "Somme des propositions d'admission",
+        "minimum": 0
+       },
+       "pression_globale": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "description": "Candidats / capacite",
+        "minimum": 0
+       },
+       "taux_acces_pondere_pct": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "description": "Taux d'acces Parcoursup, moyenne ponderee par les candidats (%)",
+        "minimum": 0,
+        "maximum": 100
+       },
+       "statut_parcoursup": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Statut de l'etablissement dans Parcoursup"
+       },
+       "formations_par_type": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "integer"
+        },
+        "description": "Nombre de formations par type (Licence, BUT...)"
+       },
+       "provenance": {
+        "type": "object",
+        "description": "Provenance de l'information",
+        "properties": {
+         "source": {
+          "type": "string",
+          "description": "Identifiant de la source (voir metadonnees.sources) ou combinaison de sources"
+         },
+         "annee": {
+          "type": "integer",
+          "description": "Annee de reference",
+          "minimum": 2000
+         },
+         "methode": {
+          "type": "string",
+          "description": "Cle de metadonnees.methodes decrivant le calcul ou la jointure"
+         }
+        },
+        "required": [
+         "source",
+         "annee",
+         "methode"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "required": [
+       "nb_formations",
+       "nb_formations_selectives",
+       "part_formations_selectives_pct",
+       "capacite_totale",
+       "nb_candidats_total",
+       "nb_propositions_total",
+       "pression_globale",
+       "taux_acces_pondere_pct",
+       "statut_parcoursup",
+       "formations_par_type",
+       "provenance"
+      ],
+      "additionalProperties": false
+     },
+     "insertion": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "description": "Insertion professionnelle (InserSup)",
+      "properties": {
+       "nb_lignes_source": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "description": "Lignes InserSup agregees",
+        "minimum": 0
+       },
+       "nb_diplomes_distincts": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "description": "Diplomes SISE distincts references",
+        "minimum": 0
+       },
+       "nb_sortants_6m": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "description": "Sortants a 6 mois",
+        "minimum": 0
+       },
+       "nb_sortants_12m": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "description": "Sortants a 12 mois",
+        "minimum": 0
+       },
+       "nb_sortants_12m_avec_taux": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "description": "Sortants couverts par un taux d'emploi a 12 mois",
+        "minimum": 0
+       },
+       "nb_sortants_12m_avec_salaire": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "description": "Sortants couverts par un salaire a 12 mois",
+        "minimum": 0
+       },
+       "taux_emploi_6m_pondere": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "description": "Taux d'emploi a 6 mois, moyenne ponderee (%)",
+        "minimum": 0,
+        "maximum": 100
+       },
+       "taux_emploi_stable_6m_pondere": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "description": "Taux d'emploi stable a 6 mois, ponderee (%)",
+        "minimum": 0,
+        "maximum": 100
+       },
+       "taux_emploi_12m_pondere": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "description": "Taux d'emploi a 12 mois, ponderee (%)",
+        "minimum": 0,
+        "maximum": 100
+       },
+       "taux_emploi_stable_12m_pondere": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "description": "Taux d'emploi stable a 12 mois, ponderee (%)",
+        "minimum": 0,
+        "maximum": 100
+       },
+       "salaire_median_12m_pondere": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "description": "Moyenne ponderee des salaires medians a 12 mois",
+        "minimum": 0
+       },
+       "par_type_diplome": {
+        "type": "array",
+        "description": "Detail par type de diplome",
+        "items": {
+         "type": "object",
+         "description": "",
+         "properties": {
+          "type_diplome": {
+           "type": "string",
+           "description": "Type de diplome"
+          },
+          "nb_sortants_12m": {
+           "type": [
+            "integer",
+            "null"
+           ],
+           "description": "Sortants a 12 mois",
+           "minimum": 0
+          },
+          "taux_emploi_12m_pondere": {
+           "type": [
+            "number",
+            "null"
+           ],
+           "description": "Taux d'emploi a 12 mois (%)",
+           "minimum": 0,
+           "maximum": 100
+          },
+          "salaire_median_12m_pondere": {
+           "type": [
+            "number",
+            "null"
+           ],
+           "description": "Salaire (moyenne ponderee des medianes)",
+           "minimum": 0
+          }
+         },
+         "required": [
+          "type_diplome",
+          "nb_sortants_12m",
+          "taux_emploi_12m_pondere",
+          "salaire_median_12m_pondere"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "provenance": {
+        "type": "object",
+        "description": "Provenance de l'information",
+        "properties": {
+         "source": {
+          "type": "string",
+          "description": "Identifiant de la source (voir metadonnees.sources) ou combinaison de sources"
+         },
+         "annee": {
+          "type": "integer",
+          "description": "Annee de reference",
+          "minimum": 2000
+         },
+         "methode": {
+          "type": "string",
+          "description": "Cle de metadonnees.methodes decrivant le calcul ou la jointure"
+         }
+        },
+        "required": [
+         "source",
+         "annee",
+         "methode"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "required": [
+       "nb_lignes_source",
+       "nb_diplomes_distincts",
+       "nb_sortants_6m",
+       "nb_sortants_12m",
+       "nb_sortants_12m_avec_taux",
+       "nb_sortants_12m_avec_salaire",
+       "taux_emploi_6m_pondere",
+       "taux_emploi_stable_6m_pondere",
+       "taux_emploi_12m_pondere",
+       "taux_emploi_stable_12m_pondere",
+       "salaire_median_12m_pondere",
+       "par_type_diplome",
+       "provenance"
+      ],
+      "additionalProperties": false
+     },
+     "diplomes": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "description": "Diplomes delivres (SISE)",
+      "properties": {
+       "nb_lignes_source": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "description": "Lignes SISE agregees",
+        "minimum": 0
+       },
+       "nb_diplomes": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "description": "Diplomes delivres",
+        "minimum": 0
+       },
+       "nb_diplomes_femmes": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "description": "dont femmes",
+        "minimum": 0
+       },
+       "part_femmes_pct": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "description": "Part de femmes (%)",
+        "minimum": 0,
+        "maximum": 100
+       },
+       "nb_diplomes_internationaux": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "description": "dont etudiants internationaux",
+        "minimum": 0
+       },
+       "part_internationaux_pct": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "description": "Part d'internationaux (%)",
+        "minimum": 0,
+        "maximum": 100
+       },
+       "par_niveau": {
+        "type": "object",
+        "additionalProperties": {
+         "type": [
+          "integer",
+          "null"
+         ]
+        },
+        "description": "Diplomes par regroupement (Licence, Master, Doctorat...)"
+       },
+       "provenance": {
+        "type": "object",
+        "description": "Provenance de l'information",
+        "properties": {
+         "source": {
+          "type": "string",
+          "description": "Identifiant de la source (voir metadonnees.sources) ou combinaison de sources"
+         },
+         "annee": {
+          "type": "integer",
+          "description": "Annee de reference",
+          "minimum": 2000
+         },
+         "methode": {
+          "type": "string",
+          "description": "Cle de metadonnees.methodes decrivant le calcul ou la jointure"
+         }
+        },
+        "required": [
+         "source",
+         "annee",
+         "methode"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "required": [
+       "nb_lignes_source",
+       "nb_diplomes",
+       "nb_diplomes_femmes",
+       "part_femmes_pct",
+       "nb_diplomes_internationaux",
+       "part_internationaux_pct",
+       "par_niveau",
+       "provenance"
+      ],
+      "additionalProperties": false
+     },
+     "marche_locatif": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "description": "Loyers d'annonce de la commune (Carte des loyers)",
+      "properties": {
+       "code_commune": {
+        "type": "string",
+        "description": "Code commune INSEE"
+       },
+       "nom_commune": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "Nom de la commune"
+       },
+       "loyer_1_2_pieces_eur_m2": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "description": "Loyer d'annonce, 1 a 2 pieces (EUR/m2)",
+        "minimum": 0
+       },
+       "loyer_3_pieces_plus_eur_m2": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "description": "Loyer d'annonce, 3 pieces et plus (EUR/m2)",
+        "minimum": 0
+       },
+       "provenance": {
+        "type": "object",
+        "description": "Provenance de l'information",
+        "properties": {
+         "source": {
+          "type": "string",
+          "description": "Identifiant de la source (voir metadonnees.sources) ou combinaison de sources"
+         },
+         "annee": {
+          "type": "integer",
+          "description": "Annee de reference",
+          "minimum": 2000
+         },
+         "methode": {
+          "type": "string",
+          "description": "Cle de metadonnees.methodes decrivant le calcul ou la jointure"
+         }
+        },
+        "required": [
+         "source",
+         "annee",
+         "methode"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "required": [
+       "code_commune",
+       "nom_commune",
+       "loyer_1_2_pieces_eur_m2",
+       "loyer_3_pieces_plus_eur_m2",
+       "provenance"
+      ],
+      "additionalProperties": false
+     },
+     "indicateurs_calcules": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "description": "Indicateurs calcules a partir de plusieurs sources",
+      "properties": {
+       "loyer_studio_30m2_estime_eur": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "description": "Loyer estime d'un studio de 30 m2 (EUR)",
+        "minimum": 0
+       },
+       "part_loyer_studio_dans_salaire_pct": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "description": "Loyer estime / salaire median pondere (%)",
+        "minimum": 0
+       },
+       "hypotheses": {
+        "type": "string",
+        "description": "Hypotheses du calcul"
+       },
+       "provenance": {
+        "type": "object",
+        "description": "Provenance de l'information",
+        "properties": {
+         "source": {
+          "type": "string",
+          "description": "Identifiant de la source (voir metadonnees.sources) ou combinaison de sources"
+         },
+         "annee": {
+          "type": "integer",
+          "description": "Annee de reference",
+          "minimum": 2000
+         },
+         "methode": {
+          "type": "string",
+          "description": "Cle de metadonnees.methodes decrivant le calcul ou la jointure"
+         }
+        },
+        "required": [
+         "source",
+         "annee",
+         "methode"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "required": [
+       "loyer_studio_30m2_estime_eur",
+       "part_loyer_studio_dans_salaire_pct",
+       "hypotheses",
+       "provenance"
+      ],
+      "additionalProperties": false
+     },
+     "formations": {
+      "type": "array",
+      "description": "Formations Parcoursup de l'etablissement",
+      "items": {
+       "type": "object",
+       "description": "",
+       "properties": {
+        "code_formation": {
+         "type": "string",
+         "description": "Code de formation Parcoursup"
+        },
+        "filiere": {
+         "type": "string",
+         "description": "Filiere"
+        },
+        "type_formation": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "description": "Type de formation (debut de la filiere)"
+        },
+        "specialite": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "description": "Specialite de la formation"
+        },
+        "selectivite": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "description": "formation selective / non selective"
+        },
+        "commune": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "description": "Commune du site de la formation"
+        },
+        "latitude": {
+         "type": [
+          "number",
+          "null"
+         ],
+         "description": "Latitude du site",
+         "minimum": -90,
+         "maximum": 90
+        },
+        "longitude": {
+         "type": [
+          "number",
+          "null"
+         ],
+         "description": "Longitude du site",
+         "minimum": -180,
+         "maximum": 180
+        },
+        "parcoursup": {
+         "type": "object",
+         "description": "",
+         "properties": {
+          "capacite": {
+           "type": [
+            "integer",
+            "null"
+           ],
+           "description": "Capacite d'accueil",
+           "minimum": 0
+          },
+          "nb_candidats": {
+           "type": [
+            "integer",
+            "null"
+           ],
+           "description": "Candidats",
+           "minimum": 0
+          },
+          "nb_propositions": {
+           "type": [
+            "integer",
+            "null"
+           ],
+           "description": "Propositions d'admission",
+           "minimum": 0
+          },
+          "taux_acces_pct": {
+           "type": [
+            "number",
+            "null"
+           ],
+           "description": "Taux d'acces (%)",
+           "minimum": 0,
+           "maximum": 100
+          },
+          "pression": {
+           "type": [
+            "number",
+            "null"
+           ],
+           "description": "Candidats / capacite",
+           "minimum": 0
+          },
+          "provenance": {
+           "type": "object",
+           "description": "Provenance de l'information",
+           "properties": {
+            "source": {
+             "type": "string",
+             "description": "Identifiant de la source (voir metadonnees.sources) ou combinaison de sources"
+            },
+            "annee": {
+             "type": "integer",
+             "description": "Annee de reference",
+             "minimum": 2000
+            },
+            "methode": {
+             "type": "string",
+             "description": "Cle de metadonnees.methodes decrivant le calcul ou la jointure"
+            }
+           },
+           "required": [
+            "source",
+            "annee",
+            "methode"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "required": [
+          "capacite",
+          "nb_candidats",
+          "nb_propositions",
+          "taux_acces_pct",
+          "pression",
+          "provenance"
+         ],
+         "additionalProperties": false
+        },
+        "discipline": {
+         "type": "object",
+         "description": "",
+         "properties": {
+          "code": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "description": "Code du secteur disciplinaire InserSup/SISE"
+          },
+          "libelle": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "description": "Libelle du secteur"
+          },
+          "statut_association": {
+           "type": "string",
+           "description": "associe / double_discipline / non_associe"
+          },
+          "disciplines_possibles": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "provenance": {
+           "type": "object",
+           "description": "Provenance de l'information",
+           "properties": {
+            "source": {
+             "type": "string",
+             "description": "Identifiant de la source (voir metadonnees.sources) ou combinaison de sources"
+            },
+            "annee": {
+             "type": "integer",
+             "description": "Annee de reference",
+             "minimum": 2000
+            },
+            "methode": {
+             "type": "string",
+             "description": "Cle de metadonnees.methodes decrivant le calcul ou la jointure"
+            }
+           },
+           "required": [
+            "source",
+            "annee",
+            "methode"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "required": [
+          "code",
+          "libelle",
+          "statut_association",
+          "disciplines_possibles",
+          "provenance"
+         ],
+         "additionalProperties": false
+        },
+        "niveau_appariement": {
+         "type": "string",
+         "enum": [
+          "discipline",
+          "etablissement"
+         ],
+         "description": "discipline : indicateurs InserSup/SISE propres a la discipline ; etablissement : seuls les indicateurs de l'etablissement s'appliquent"
+        },
+        "insertion_discipline": {
+         "type": [
+          "object",
+          "null"
+         ],
+         "description": "",
+         "properties": {
+          "nb_sortants_12m": {
+           "type": [
+            "integer",
+            "null"
+           ],
+           "description": "Sortants a 12 mois",
+           "minimum": 0
+          },
+          "taux_emploi_12m_pondere": {
+           "type": [
+            "number",
+            "null"
+           ],
+           "description": "Taux d'emploi a 12 mois (%)",
+           "minimum": 0,
+           "maximum": 100
+          },
+          "taux_emploi_stable_12m_pondere": {
+           "type": [
+            "number",
+            "null"
+           ],
+           "description": "Taux d'emploi stable a 12 mois (%)",
+           "minimum": 0,
+           "maximum": 100
+          },
+          "salaire_median_12m_pondere": {
+           "type": [
+            "number",
+            "null"
+           ],
+           "description": "Salaire (moyenne ponderee des medianes)",
+           "minimum": 0
+          },
+          "nb_lignes_source": {
+           "type": [
+            "integer",
+            "null"
+           ],
+           "description": "Lignes InserSup agregees",
+           "minimum": 0
+          },
+          "provenance": {
+           "type": "object",
+           "description": "Provenance de l'information",
+           "properties": {
+            "source": {
+             "type": "string",
+             "description": "Identifiant de la source (voir metadonnees.sources) ou combinaison de sources"
+            },
+            "annee": {
+             "type": "integer",
+             "description": "Annee de reference",
+             "minimum": 2000
+            },
+            "methode": {
+             "type": "string",
+             "description": "Cle de metadonnees.methodes decrivant le calcul ou la jointure"
+            }
+           },
+           "required": [
+            "source",
+            "annee",
+            "methode"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "required": [
+          "nb_sortants_12m",
+          "taux_emploi_12m_pondere",
+          "taux_emploi_stable_12m_pondere",
+          "salaire_median_12m_pondere",
+          "nb_lignes_source",
+          "provenance"
+         ],
+         "additionalProperties": false
+        },
+        "diplomes_discipline": {
+         "type": [
+          "object",
+          "null"
+         ],
+         "description": "",
+         "properties": {
+          "nb_diplomes": {
+           "type": [
+            "integer",
+            "null"
+           ],
+           "description": "Diplomes delivres",
+           "minimum": 0
+          },
+          "part_femmes_pct": {
+           "type": [
+            "number",
+            "null"
+           ],
+           "description": "Part de femmes (%)",
+           "minimum": 0,
+           "maximum": 100
+          },
+          "nb_lignes_source": {
+           "type": [
+            "integer",
+            "null"
+           ],
+           "description": "Lignes SISE agregees",
+           "minimum": 0
+          },
+          "provenance": {
+           "type": "object",
+           "description": "Provenance de l'information",
+           "properties": {
+            "source": {
+             "type": "string",
+             "description": "Identifiant de la source (voir metadonnees.sources) ou combinaison de sources"
+            },
+            "annee": {
+             "type": "integer",
+             "description": "Annee de reference",
+             "minimum": 2000
+            },
+            "methode": {
+             "type": "string",
+             "description": "Cle de metadonnees.methodes decrivant le calcul ou la jointure"
+            }
+           },
+           "required": [
+            "source",
+            "annee",
+            "methode"
+           ],
+           "additionalProperties": false
+          }
+         },
+         "required": [
+          "nb_diplomes",
+          "part_femmes_pct",
+          "nb_lignes_source",
+          "provenance"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "required": [
+        "code_formation",
+        "filiere",
+        "type_formation",
+        "specialite",
+        "selectivite",
+        "commune",
+        "latitude",
+        "longitude",
+        "parcoursup",
+        "discipline",
+        "niveau_appariement",
+        "insertion_discipline",
+        "diplomes_discipline"
+       ],
+       "additionalProperties": false
+      }
+     }
+    }
+   }
+  }
+ }
+}
