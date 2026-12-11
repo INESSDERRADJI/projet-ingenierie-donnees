@@ -18,9 +18,9 @@ Choix methodologiques (a reprendre dans le rapport) :
   - Parcoursup : capacites, candidats et propositions sont SOMMES ; la pression est
     recalculee (candidats / capacite) ; le taux d'acces est une moyenne ponderee
     par le nombre de candidats.
-  - InserSup : taux et salaires sont des moyennes PONDEREES par le nombre de sortants
-    (pas des taux officiels de l'etablissement). Le salaire est une moyenne ponderee
-    de medianes : c'est une approximation, pas une mediane.
+  - InserSup : identite et effectifs par etablissement. Par secteur et type de
+    diplome, les taux et salaires sont ponderes par le nombre de sortants.
+    Le salaire pondere est une moyenne de medianes.
   - SISE : sommes des diplomes. Les categories (diplome_delivre) sont distinctes
     et il n'y a aucun doublon au niveau le plus fin (controle ci-dessous).
 
@@ -32,7 +32,7 @@ Fichiers lus (deja produits par vos scripts precedents) :
 Fichiers produits :
     formations_parcoursup.csv        une ligne par formation Parcoursup (+ discipline)
     etab_parcoursup.csv              une ligne par etablissement
-    etab_insersup.csv                idem
+    etab_insersup.csv                identite et effectifs par etablissement
     etab_insersup_par_type.csv       etablissement + type de diplome
     insersup_uai_secteur.csv         etablissement + secteur disciplinaire
     etab_sise.csv                    une ligne par etablissement
@@ -47,15 +47,17 @@ from pathlib import Path
 
 import pandas as pd
 
-dossier = Path(__file__).resolve().parent
+racine_projet = Path(__file__).resolve().parents[1]
+dossier_harmonise = racine_projet / "data" / "harmonized"
+dossier_intermediaire = racine_projet / "data" / "intermediate"
 
 
 # ---------------------------------------------------------------------------
 # Outils
 # ---------------------------------------------------------------------------
 
-def lire(nom):
-    return pd.read_csv(dossier / nom, sep=";", encoding="utf-8-sig", dtype=str)
+def lire(chemin):
+    return pd.read_csv(chemin, sep=";", encoding="utf-8-sig", dtype=str)
 
 
 def ecrire(df, nom, cle=None):
@@ -63,7 +65,7 @@ def ecrire(df, nom, cle=None):
     if cle is not None:
         doublons = df.duplicated(cle).sum()
         assert doublons == 0, f"{nom} : {doublons} doublons sur {cle}"
-    df.to_csv(dossier / nom, sep=";", index=False, encoding="utf-8-sig")
+    df.to_csv(dossier_intermediaire / nom, sep=";", index=False, encoding="utf-8-sig")
     print(f"  {nom} : {len(df)} lignes, {len(df.columns)} colonnes")
 
 
@@ -98,13 +100,13 @@ def somme(v):
 # ---------------------------------------------------------------------------
 print("\n1. LECTURE ET UAI PRINCIPAL")
 
-parcoursup = lire("parcoursup_2022_harmonise.csv")
-insersup = lire("insersup_2022_harmonise.csv")
-sise = lire("sise_2022_harmonise.csv")
-loyers_h = lire("loyers_2022_harmonise.csv")
-loyers_prep = lire("loyers_2022_prepares.csv")
-corr_uai = lire("correspondance_uai.csv")
-corr_disc = lire("correspondance_disciplines.csv")
+parcoursup = lire(dossier_harmonise / "parcoursup_2022_harmonise.csv")
+insersup = lire(dossier_harmonise / "insersup_2022_harmonise.csv")
+sise = lire(dossier_harmonise / "sise_2022_harmonise.csv")
+loyers_h = lire(dossier_harmonise / "loyers_2022_harmonise.csv")
+loyers_prep = lire(dossier_intermediaire / "loyers_2022_prepares.csv")
+corr_uai = lire(dossier_intermediaire / "correspondance_uai.csv")
+corr_disc = lire(dossier_intermediaire / "correspondance_disciplines.csv")
 
 assert not corr_uai["code_uai"].duplicated().any(), "correspondance_uai : UAI en double"
 vers_principal = dict(zip(corr_uai["code_uai"], corr_uai["code_uai_principal"]))
@@ -209,21 +211,22 @@ en_nombres(insersup, [
 insersup = insersup.dropna(subset=["uai_principal"]).copy()
 
 
-def agreger_insersup(df, cles):
+def agreger_insersup(df, cles, *, avec_moyennes=True):
     res = df.groupby(cles).agg(
         nb_lignes_insersup=("code_uai", "size"),
         nb_diplomes_distincts=("code_diplome_sise", "nunique"),
         nb_sortants_6m=("nb_sortants_6m", somme),
         nb_sortants_12m=("nb_sortants_12m", somme),
     )
-    for nom, valeur, poids in [
-        ("taux_emploi_6m_pondere", "taux_emploi_6m", "nb_sortants_6m"),
-        ("taux_emploi_stable_6m_pondere", "taux_emploi_stable_6m", "nb_sortants_6m"),
-        ("taux_emploi_12m_pondere", "taux_emploi_12m", "nb_sortants_12m"),
-        ("taux_emploi_stable_12m_pondere", "taux_emploi_stable_12m", "nb_sortants_12m"),
-        ("salaire_median_12m_pondere", "salaire_median_12m", "nb_sortants_12m"),
-    ]:
-        res = res.join(moyenne_ponderee(df, cles, valeur, poids, nom))
+    if avec_moyennes:
+        for nom, valeur, poids in [
+            ("taux_emploi_6m_pondere", "taux_emploi_6m", "nb_sortants_6m"),
+            ("taux_emploi_stable_6m_pondere", "taux_emploi_stable_6m", "nb_sortants_6m"),
+            ("taux_emploi_12m_pondere", "taux_emploi_12m", "nb_sortants_12m"),
+            ("taux_emploi_stable_12m_pondere", "taux_emploi_stable_12m", "nb_sortants_12m"),
+            ("salaire_median_12m_pondere", "salaire_median_12m", "nb_sortants_12m"),
+        ]:
+            res = res.join(moyenne_ponderee(df, cles, valeur, poids, nom))
     # Couverture : sortants effectivement couverts par un taux / un salaire renseigne
     for nom, valeur in [
         ("nb_sortants_12m_avec_taux", "taux_emploi_12m"),
@@ -235,8 +238,8 @@ def agreger_insersup(df, cles):
     return res.reset_index()
 
 
-# Niveau etablissement
-etab_is = agreger_insersup(insersup, ["uai_principal"])
+# Identite et effectifs par etablissement, dont les effectifs de couverture.
+etab_is = agreger_insersup(insersup, ["uai_principal"], avec_moyennes=False)
 identite_is = insersup.groupby("uai_principal").agg(
     nom=("etablissement", mode), region=("region", mode), code_region=("code_region", mode)
 ).reset_index()
@@ -256,8 +259,7 @@ ecrire(
     agreger_insersup(i_secteur, ["uai_principal", "code_secteur_disciplinaire"]),
     "insersup_uai_secteur.csv", cle=["uai_principal", "code_secteur_disciplinaire"],
 )
-print("  Rappel : taux et salaires = moyennes ponderees par le nombre de sortants,"
-      " PAS des taux officiels.")
+print("  Taux et salaires ponderes par les sortants, par secteur et type de diplome.")
 
 
 # ---------------------------------------------------------------------------
@@ -343,4 +345,4 @@ libelles = (
 )
 ecrire(libelles, "libelles_disciplines.csv", cle=["code_secteur_disciplinaire"])
 
-print("\nTERMINE : lancez maintenant 02_jointures_json.py")
+print("\nTERMINE : 10 CSV prepares dans data/intermediate/.")

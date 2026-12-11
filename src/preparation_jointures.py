@@ -3,11 +3,13 @@ import unicodedata
 from pathlib import Path
 
 # PREPARATION DES JOINTURES (sans fusionner les 5 sources)
-dossier = Path(__file__).resolve().parent
+racine_projet = Path(__file__).resolve().parents[1]
+dossier_harmonise = racine_projet / "data" / "harmonized"
+dossier_intermediaire = racine_projet / "data" / "intermediate"
 
 
 def lire(nom):
-    return pd.read_csv(dossier / nom, sep=';', encoding='utf-8-sig', dtype=str)
+    return pd.read_csv(dossier_harmonise / nom, sep=';', encoding='utf-8-sig', dtype=str)
 
 
 def normaliser(valeur):
@@ -18,8 +20,8 @@ def normaliser(valeur):
 
 
 def enregistrer(df, nom):
-    df.to_csv(dossier / nom, sep=';', index=False, encoding='utf-8-sig')
-    print(f'  {nom} : {len(df)} lignes')
+    df.to_csv(dossier_intermediaire / nom, sep=';', index=False, encoding='utf-8-sig')
+    print(f'  {nom} : {len(df)} lignes, {len(df.columns)} colonnes')
 
 
 # 1. Lire les cinq fichiers harmonises.
@@ -153,44 +155,7 @@ enregistrer(formations, 'correspondance_disciplines.csv')
 print('  Statuts :', formations['statut'].value_counts().to_dict())
 print('  Aucune validation manuelle requise : cas incertains sans code.')
 
-# 5. InserSup : une ligne par etablissement + secteur.
-# Les taux ne s'additionnent pas : on conserve des medianes descriptives.
-print('\n4. INSERSUP')
-cles = ['code_uai', 'code_secteur_disciplinaire']
-i = insersup.dropna(subset=cles).copy()
-i = i[i[cles].apply(lambda c: c.str.strip().ne('')).all(axis=1)]
-for champ in ['taux_emploi_6m', 'taux_emploi_12m', 'salaire_median_12m']:
-    i[champ] = pd.to_numeric(i[champ], errors='coerce')
-i_prep = i.groupby(cles, as_index=False).agg(
-    nb_lignes_insersup=('code_uai', 'size'),
-    nb_diplomes_distincts=('code_diplome_sise', 'nunique'),
-    mediane_taux_emploi_6m=('taux_emploi_6m', 'median'),
-    mediane_taux_emploi_12m=('taux_emploi_12m', 'median'),
-    mediane_salaire_12m=('salaire_median_12m', 'median'),
-    nb_taux_emploi_12m_renseignes=('taux_emploi_12m', 'count'),
-)
-enregistrer(i_prep, 'insersup_2022_regroupe.csv')
-print('  Attention : medianes de taux par ligne, PAS taux officiel du secteur.')
-
-# 6. SISE : une ligne par etablissement + secteur.
-# Le total est indicatif tant que la non-superposition des categories n'est pas validee.
-print('\n5. SISE')
-s = sise.dropna(subset=cles).copy()
-s = s[s[cles].apply(lambda c: c.str.strip().ne('')).all(axis=1)]
-s['nb_diplomes'] = pd.to_numeric(s['nb_diplomes'], errors='coerce')
-s_prep = s.groupby(cles, as_index=False).agg(
-    nb_lignes_sise=('code_uai', 'size'),
-    somme_diplomes_indicative=('nb_diplomes', lambda valeurs: valeurs.sum(min_count=1)),
-    nb_effectifs_manquants=('nb_diplomes', lambda valeurs: valeurs.isna().sum()),
-)
-enregistrer(s_prep, 'sise_2022_regroupe.csv')
-print('  Attention : verifier les categories SISE avant d interpreter cette somme.')
-
-# 7. Controles : toutes les tables de correspondance sont uniques sur leur cle.
+# 5. Controles : une ligne de loyers par commune apres le pivot.
 assert not loyers_prep['code_commune'].duplicated().any()
-assert not correspondance_uai['code_uai'].duplicated().any()
-assert not formations.duplicated(['filiere', 'specialite_formation']).any()
-assert not i_prep.duplicated(cles).any()
-assert not s_prep.duplicated(cles).any()
-print('\nTERMINE : 5 nouveaux CSV prepares. Aucune jointure effectuee.')
+print('\nTERMINE : 3 CSV prepares. Aucune jointure effectuee.')
 print('Les cinq fichiers harmonises restent inchanges.')

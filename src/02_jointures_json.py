@@ -15,11 +15,11 @@ Les etablissements presents UNIQUEMENT dans Parcoursup (surtout des lycees avec 
 CPGE...) sont ecrits a part dans hors_perimetre_parcoursup.csv
 (mettre INCLURE_PARCOURSUP_SEUL = True pour les integrer au JSON).
 
-Entrees  : fichiers produits par 01_ajustement.py + referentiel_harmonise.csv
-Sorties  : dataset_enseignement_superieur_2022.json
+Entrees  : data/intermediate/ et data/harmonized/referentiel_harmonise.csv
+Sorties dans output/ : dataset_enseignement_superieur_2022.json
            schema_dataset.json
            etablissements_2022.geojson   (version legere pour la carte)
-           hors_perimetre_parcoursup.csv
+           hors_perimetre_parcoursup.csv (vide si le perimetre est elargi)
            rapport_jointures.txt
 """
 
@@ -31,15 +31,18 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-dossier = Path(__file__).resolve().parent
+racine_projet = Path(__file__).resolve().parents[1]
+dossier_harmonise = racine_projet / "data" / "harmonized"
+dossier_intermediaire = racine_projet / "data" / "intermediate"
+dossier_sortie = racine_projet / "output"
 
 # ---------------------------------------------------------------------------
 # Parametres
 # ---------------------------------------------------------------------------
-INCLURE_PARCOURSUP_SEUL = False   # True : garder aussi les etablissements Parcoursup seul
+INCLURE_PARCOURSUP_SEUL = True   # True : garder aussi les etablissements Parcoursup seul
 SURFACE_STUDIO_M2 = 30            # hypothese pour l'indicateur loyer_studio_30m2_estime
 ANNEE = 2022
-VERSION = "1.0"
+VERSION = "1.2"
 
 METADONNEES = {
     "titre": "Etablissements de l'enseignement superieur francais : selectivite, "
@@ -58,28 +61,28 @@ METADONNEES = {
         "Iness Yasmine Derradji", "Lynda Ankour", "Hiba Essarhir",
         "Arris Aberkane", "Mehdi Serraj", "Oguz-Kanat Koca",
     ],
-    "licence_dataset": "A DEFINIR par le groupe (compatible avec les licences des sources)",
+    "licence_dataset": "Licence Ouverte Etalab 2.0",
     "sources": [
         {
             "id": "referentiel",
             "nom": "Referentiel des etablissements d'enseignement superieur",
             "url": "https://data.enseignementsup-recherche.gouv.fr/explore/dataset/"
                    "fr-esr-principaux-etablissements-enseignement-superieur/",
-            "licence": "A VERIFIER sur la page du jeu de donnees",
+            "licence": "Licence Ouverte / Open Licence version 2.0",
             "fichier_harmonise": "referentiel_harmonise.csv",
         },
         {
             "id": "parcoursup",
             "nom": "Parcoursup - formations proposees (session 2022)",
             "url": "https://data.enseignementsup-recherche.gouv.fr/explore/dataset/fr-esr-parcoursup/",
-            "licence": "A VERIFIER sur la page du jeu de donnees",
+            "licence": "Licence Ouverte / Open Licence version 2.0",
             "fichier_harmonise": "parcoursup_2022_harmonise.csv",
         },
         {
             "id": "insersup",
             "nom": "InserSup - insertion professionnelle des diplomes (promotion 2022)",
             "url": "https://data.enseignementsup-recherche.gouv.fr/explore/dataset/fr-esr-insersup/",
-            "licence": "A VERIFIER sur la page du jeu de donnees",
+            "licence": "Licence Ouverte / Open Licence version 2.0",
             "fichier_harmonise": "insersup_2022_harmonise.csv",
         },
         {
@@ -87,7 +90,7 @@ METADONNEES = {
             "nom": "SISE - diplomes delivres dans les etablissements publics (2021-22)",
             "url": "https://data.enseignementsup-recherche.gouv.fr/explore/dataset/"
                    "fr_esr_sise_diplomes_delivres_esr_public/",
-            "licence": "A VERIFIER sur la page du jeu de donnees",
+            "licence": "Licence Ouverte / Open Licence version 2.0",
             "fichier_harmonise": "sise_2022_harmonise.csv",
         },
         {
@@ -95,33 +98,67 @@ METADONNEES = {
             "nom": "Carte des loyers - indicateurs de loyers d'annonce par commune (2022)",
             "url": "https://www.data.gouv.fr/datasets/"
                    "carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2022",
-            "licence": "A VERIFIER sur la page du jeu de donnees",
+            "licence": "Licence Ouverte / Open Licence version 2.0",
             "fichier_harmonise": "loyers_2022_harmonise.csv",
         },
     ],
+    "geographie_inference": {
+        "millesime": 2022,
+        "fichier_preuves": "data/intermediate/communes_inferees_cog_2022.csv",
+        "sha256_preuves": "b0a6407916b0faf9c85c62a07a9ff347dc2e8ac4baafbf19b9e1df5267e3c5f2",
+        "cog": {
+            "producteur": "Insee",
+            "url": "https://www.insee.fr/fr/information/6051727",
+            "ressource": "https://www.insee.fr/fr/statistiques/fichier/6051727/commune_2022.csv",
+            "licence": "Licence Ouverte / Open Licence",
+            "sha256": "c576ef15577bb388e187723c64240913065d95b31dcbdf491ac49c114b35fcc1",
+        },
+        "contours": {
+            "producteur": "Sandre, d'apres ADMIN EXPRESS COG 2022 (IGN)",
+            "url": "https://www.data.gouv.fr/datasets/communes-administratives-au-1er-janvier-2022",
+            "ressource": "https://services.sandre.eaufrance.fr/telechargement/geo/COM/Commune/2022/Commune2022_FRA-geojson.zip",
+            "licence": "Licence Ouverte / Open Licence version 2.0",
+            "sha256": "d9131fb2b0058c856e14b9490d17d61bcc2f192251ebee04564dbb9bc79cf7ec",
+        },
+    },
     "methodes": {
         "rattachement_uai": "Les UAI secondaires sont ramenes a l'UAI principal avec la table "
                             "de correspondance construite a partir du referentiel.",
         "agregation_parcoursup": "Agregation des formations de l'etablissement : capacite, candidats "
                                  "et propositions sommes ; pression = candidats / capacite ; taux "
                                  "d'acces = moyenne ponderee par le nombre de candidats.",
-        "moyenne_ponderee_insersup": "Moyenne des taux (et des salaires medians) des lignes InserSup, "
-                                     "ponderee par le nombre de sortants. Ce n'est pas un taux officiel "
-                                     "de l'etablissement ; le salaire est une moyenne ponderee de medianes.",
+        "couverture_insersup": "Effectifs InserSup et effectifs couverts a 12 mois par etablissement.",
+        "moyenne_ponderee_insersup": "Taux et salaires medians ponderes par le nombre de sortants, "
+                                     "par secteur disciplinaire ou type de diplome. Le salaire est une moyenne "
+                                     "ponderee de medianes.",
         "somme_sise": "Somme des diplomes delivres ; parts calculees sur les lignes dont l'effectif est renseigne.",
-        "jointure_code_commune": "Jointure sur le code commune INSEE (commune du referentiel, "
-                                 "a defaut commune renseignee dans SISE).",
+        "jointure_code_commune": "Jointure sur le code commune INSEE fourni par le referentiel "
+                                 "ou SISE. A defaut, code infere uniquement si verifie.",
+        "inference_code_commune": (
+            "Le couple exact nom de commune et departement doit identifier un code unique "
+            "dans les loyers et le COG 2022. Le point de l'etablissement et tous les points des "
+            "formations doivent etre strictement a l'interieur du meme contour communal 2022. "
+            "Le code fourni prime toujours. Les cas non verifies restent sans code."
+        ),
         "correspondance_disciplines": "Association automatique Parcoursup <-> secteur disciplinaire "
                                       "InserSup/SISE (intitules identiques + dictionnaire d'equivalences). "
                                       "Aucune association manuelle ; les cas ambigus restent sans code.",
+        "ratio_loyer_salaire_discipline": (
+            "100 x loyer mensuel estime du studio de 30 m2 / salaire mensuel net EQTP a 12 mois. "
+            "Le loyer provient de la commune de reference de l'etablissement et peut differer "
+            "de celui du site de formation. Le salaire est une moyenne ponderee de medianes "
+            "sur le couple UAI principal et secteur disciplinaire. Le calcul utilise les valeurs "
+            "non arrondies. Il est absent si le loyer manque ou si le salaire manque ou est non positif."
+        ),
         "calcul_loyer_studio": f"loyer_studio_30m2_estime = loyer 1-2 pieces (EUR/m2) x {SURFACE_STUDIO_M2} m2 "
-                               "(hypothese) ; part = ce loyer / salaire median a 12 mois ponderee. "
-                               "Indicateur illustratif.",
+                               "(hypothese). Indicateur illustratif.",
     },
     "limites_connues": [
-        "Une seule annee (2022) : les promotions InserSup, les diplomes SISE et la session Parcoursup "
-        "ne concernent pas les memes cohortes d'etudiants.",
-        "InserSup ne couvre que licences, masters et ingenieurs : pas de BTS, BUT ni CPGE.",
+        "Parcoursup : session 2022. SISE : diplomes delivres en 2021-2022. "
+        "InserSup : promotion 2022, insertion observee a 12 mois. Carte des loyers : millesime 2022.",
+        "Les formations et les diplomes relevent de cohortes et de perimetres differents. "
+        "Les jointures disciplinaires associent un secteur dans un etablissement, sans equivalence de diplome.",
+        "Les taux InserSup ponderes sont des indicateurs descriptifs par discipline ou type de diplome.",
         "Les loyers sont des loyers d'annonce par commune, pas par etablissement.",
         "Le matching des disciplines est automatique et volontairement prudent : beaucoup de formations "
         "Parcoursup n'ont pas de code discipline.",
@@ -143,9 +180,9 @@ def log(texte=""):
     lignes_rapport.append(texte)
 
 
-def lire(nom, texte=()):
+def lire(chemin, texte=()):
     """Lit un CSV ; toutes les colonnes sont numeriques sauf celles listees dans `texte`."""
-    df = pd.read_csv(dossier / nom, sep=";", encoding="utf-8-sig", dtype=str)
+    df = pd.read_csv(chemin, sep=";", encoding="utf-8-sig", dtype=str)
     for c in df.columns:
         if c not in texte:
             df[c] = pd.to_numeric(df[c], errors="coerce")
@@ -222,31 +259,33 @@ log(f"RAPPORT DE JOINTURES - genere le {date.today().isoformat()}")
 log("=" * 70)
 log("\n1. LECTURE DES FICHIERS")
 
-ref = lire("referentiel_harmonise.csv", texte=[
+ref = lire(dossier_harmonise / "referentiel_harmonise.csv", texte=[
     "code_uai", "code_uai_2", "anciens_uai", "id_paysage", "etablissement", "nom_court", "sigle",
     "type_etablissement", "statut_etablissement", "statut_juridique", "site_web", "code_commune",
     "commune", "code_departement", "departement", "code_region", "region", "adresse", "code_postal",
 ])
-ps = lire("etab_parcoursup.csv", texte=[
+ps = lire(dossier_intermediaire / "etab_parcoursup.csv", texte=[
     "uai_principal", "nom", "commune", "code_departement", "departement", "region",
     "statut_parcoursup", "types_formation",
 ])
-ins = lire("etab_insersup.csv", texte=["uai_principal", "nom", "region", "code_region"])
-ins_type = lire("etab_insersup_par_type.csv", texte=["uai_principal", "type_diplome"])
-si = lire("etab_sise.csv", texte=[
+ins = lire(dossier_intermediaire / "etab_insersup.csv", texte=["uai_principal", "nom", "region", "code_region"])
+ins_type = lire(dossier_intermediaire / "etab_insersup_par_type.csv", texte=["uai_principal", "type_diplome"])
+si = lire(dossier_intermediaire / "etab_sise.csv", texte=[
     "uai_principal", "nom", "type_etablissement", "region", "code_region",
     "commune", "code_commune", "departement",
 ])
-si_niveau = lire("etab_sise_par_niveau.csv", texte=["uai_principal", "regroupement_diplome"])
-loyers = lire("loyers_communes.csv", texte=["code_commune", "nom_commune"])
-libelles = lire("libelles_disciplines.csv", texte=["code_secteur_disciplinaire", "libelle"])
-formations = lire("formations_parcoursup.csv", texte=[
+si_niveau = lire(dossier_intermediaire / "etab_sise_par_niveau.csv", texte=["uai_principal", "regroupement_diplome"])
+loyers = lire(dossier_intermediaire / "loyers_communes.csv", texte=["code_commune", "nom_commune"])
+# Ces deux caracteres Windows-1252 ont ete lus comme des controles Latin-1.
+loyers["nom_commune"] = loyers["nom_commune"].str.translate({0x8C: "\u0152", 0x9C: "\u0153"})
+libelles = lire(dossier_intermediaire / "libelles_disciplines.csv", texte=["code_secteur_disciplinaire", "libelle"])
+formations = lire(dossier_intermediaire / "formations_parcoursup.csv", texte=[
     "uai_principal", "code_uai", "code_formation", "filiere", "type_formation",
     "specialite_formation", "selectivite", "statut_etablissement", "commune", "code_departement",
     "departement", "region", "code_secteur_disciplinaire", "disciplines_possibles", "statut_discipline",
 ])
-f_ins = lire("insersup_uai_secteur.csv", texte=["uai_principal", "code_secteur_disciplinaire"])
-f_si = lire("sise_uai_secteur.csv", texte=["uai_principal", "code_secteur_disciplinaire"])
+f_ins = lire(dossier_intermediaire / "insersup_uai_secteur.csv", texte=["uai_principal", "code_secteur_disciplinaire"])
+f_si = lire(dossier_intermediaire / "sise_uai_secteur.csv", texte=["uai_principal", "code_secteur_disciplinaire"])
 
 log(f"  Referentiel {len(ref)} | Parcoursup {len(ps)} etab. ({len(formations)} formations) | "
     f"InserSup {len(ins)} | SISE {len(si)} | Loyers {len(loyers)} communes")
@@ -271,10 +310,9 @@ log(f"  Etablissements Parcoursup seul (hors perimetre) : {len(hors_perimetre)}"
 if INCLURE_PARCOURSUP_SEUL:
     perimetre = perimetre | hors_perimetre
     log(f"  -> INCLURE_PARCOURSUP_SEUL = True : perimetre porte a {len(perimetre)}")
-else:
-    hp = ps[ps["uai"].isin(hors_perimetre)].copy()
-    hp.to_csv(dossier / "hors_perimetre_parcoursup.csv", sep=";", index=False, encoding="utf-8-sig")
-    log(f"  -> ecrits dans hors_perimetre_parcoursup.csv ({len(hp)} lignes)")
+hp = ps[~ps["uai"].isin(perimetre)]
+hp.to_csv(dossier_sortie / "hors_perimetre_parcoursup.csv", sep=";", index=False, encoding="utf-8-sig")
+log(f"  -> hors_perimetre_parcoursup.csv : {len(hp)} lignes pour le perimetre effectif")
 
 # ---------------------------------------------------------------------------
 # 3. Jointures au niveau etablissement
@@ -316,12 +354,32 @@ coalescer(base, "longitude", [("referentiel", "ref_longitude"), ("parcoursup", "
 base["latitude"] = pd.to_numeric(base["latitude"], errors="coerce")
 base["longitude"] = pd.to_numeric(base["longitude"], errors="coerce")
 
+# Completer les codes absents uniquement avec les correspondances GPS verifiees.
+preuves = lire(
+    dossier_intermediaire / "communes_inferees_cog_2022.csv",
+    texte=["uai", "code_commune", "commune", "code_departement"],
+).set_index("uai")
+assert preuves.index.is_unique, "UAI en double dans les preuves geographiques"
+candidats = preuves.reindex(base["uai"]).set_axis(base.index)
+inference = (
+    base["code_commune"].isna()
+    & candidats["code_commune"].notna()
+    & base["commune"].eq(candidats["commune"])
+    & base["code_departement"].eq(candidats["code_departement"])
+    & base["latitude"].sub(candidats["latitude"]).abs().le(0.00000051)
+    & base["longitude"].sub(candidats["longitude"]).abs().le(0.00000051)
+)
+assert candidats.loc[inference, "code_commune"].isin(loyers["code_commune"]).all()
+base.loc[inference, "code_commune"] = candidats.loc[inference, "code_commune"]
+base.loc[inference, "code_commune_source"] = "inference_cog_2022"
+
 # Loyers via le code commune
 log("\n4. JOINTURE LOYERS (code commune)")
 loyers = prefixer(loyers.rename(columns={"code_commune": "uai_principal"}), "loy_")
 loyers = loyers.rename(columns={"uai": "code_commune"})
 base = joindre(base, loyers, "loyers", gauche="code_commune", droite="code_commune",
                validation="many_to_one")
+log(f"  Correspondances avec code infere : {int(inference.sum())}")
 sans_commune = base["code_commune"].isna().sum()
 log(f"  Etablissements sans code commune : {sans_commune}")
 non_trouves = base[base["code_commune"].notna() & ~base["present_loyers"]]
@@ -332,9 +390,6 @@ if len(non_trouves):
 
 # Indicateurs calcules
 base["loyer_studio_30m2_estime"] = base["loy_loyer_1_2_pieces"] * SURFACE_STUDIO_M2
-base["part_loyer_studio_dans_salaire_pct"] = (
-    100 * base["loyer_studio_30m2_estime"] / base["is_salaire_median_12m_pondere"]
-)
 
 # ---------------------------------------------------------------------------
 # 5. Formations (niveau fin)
@@ -447,6 +502,7 @@ def bloc_identite(r):
             "methode": "rattachement_uai",
             "origine_nom": v(r["nom_source"]),
             "origine_commune": v(r["commune_source"]),
+            "origine_code_commune": v(r["code_commune_source"]),
             "origine_coordonnees": v(r["latitude_source"]),
         },
     }
@@ -480,13 +536,8 @@ def bloc_insertion(r, types_is):
         "nb_sortants_12m": vi(r["is_nb_sortants_12m"]),
         "nb_sortants_12m_avec_taux": vi(r["is_nb_sortants_12m_avec_taux"]),
         "nb_sortants_12m_avec_salaire": vi(r["is_nb_sortants_12m_avec_salaire"]),
-        "taux_emploi_6m_pondere": v(r["is_taux_emploi_6m_pondere"], 1),
-        "taux_emploi_stable_6m_pondere": v(r["is_taux_emploi_stable_6m_pondere"], 1),
-        "taux_emploi_12m_pondere": v(r["is_taux_emploi_12m_pondere"], 1),
-        "taux_emploi_stable_12m_pondere": v(r["is_taux_emploi_stable_12m_pondere"], 1),
-        "salaire_median_12m_pondere": v(r["is_salaire_median_12m_pondere"], 0),
         "par_type_diplome": types_is.get(r["uai"], []),
-        "provenance": prov("insersup", "moyenne_ponderee_insersup"),
+        "provenance": prov("insersup", "couverture_insersup"),
     }
 
 
@@ -519,15 +570,12 @@ def bloc_loyers(r):
 
 def bloc_calcules(r):
     studio = v(r["loyer_studio_30m2_estime"], 0)
-    part = v(r["part_loyer_studio_dans_salaire_pct"], 1)
-    if studio is None and part is None:
+    if studio is None:
         return None
     return {
         "loyer_studio_30m2_estime_eur": studio,
-        "part_loyer_studio_dans_salaire_pct": part,
-        "hypotheses": f"surface {SURFACE_STUDIO_M2} m2 ; salaire = moyenne ponderee des medianes "
-                      "InserSup a 12 mois (unite et nature a confirmer dans la documentation InserSup)",
-        "provenance": prov("loyers+insersup", "calcul_loyer_studio"),
+        "hypotheses": f"Surface de {SURFACE_STUDIO_M2} m2 et loyer au m2 des logements de 1 a 2 pieces.",
+        "provenance": prov("loyers", "calcul_loyer_studio"),
     }
 
 
@@ -545,7 +593,7 @@ for r in si_niveau.itertuples():
     niveaux_si.setdefault(r.uai_principal, {})[r.regroupement_diplome] = vi(r.nb_diplomes)
 
 
-def bloc_formation(f):
+def bloc_formation(f, loyer_studio):
     code = v(f["code_secteur_disciplinaire"])
     possibles = v(f["disciplines_possibles"])
     discipline = {
@@ -572,6 +620,13 @@ def bloc_formation(f):
             "nb_lignes_source": vi(f["fs_nb_lignes_sise"]),
             "provenance": prov("sise", "somme_sise"),
         }
+    salaire = v(f["fi_salaire_median_12m_pondere"]) if insertion is not None else None
+    ratio = None
+    if loyer_studio is not None and salaire is not None and salaire > 0:
+        ratio = {
+            "part_loyer_salaire_discipline_pct": round(100 * loyer_studio / salaire, 1),
+            "provenance": prov("loyers+insersup", "ratio_loyer_salaire_discipline"),
+        }
     return {
         "code_formation": v(f["code_formation"]),
         "filiere": v(f["filiere"]),
@@ -593,13 +648,16 @@ def bloc_formation(f):
         "niveau_appariement": f["niveau_appariement"],
         "insertion_discipline": insertion,
         "diplomes_discipline": diplomes,
+        "ratio_loyer_salaire_discipline": ratio,
     }
 
 
+loyers_studio_par_uai = base.set_index("uai")["loyer_studio_30m2_estime"].to_dict()
 formations_par_uai = {}
 for uai, groupe in formations.groupby("uai"):
     groupe = groupe.sort_values("code_formation")
-    formations_par_uai[uai] = [bloc_formation(f) for f in groupe.to_dict("records")]
+    loyer_studio = v(loyers_studio_par_uai[uai])
+    formations_par_uai[uai] = [bloc_formation(f, loyer_studio) for f in groupe.to_dict("records")]
 
 etablissements = []
 for r in base.to_dict("records"):
@@ -632,9 +690,9 @@ dataset["metadonnees"]["statistiques"] = {
     "perimetre": "referentiel + InserSup + SISE" + (" + Parcoursup seul" if INCLURE_PARCOURSUP_SEUL else ""),
 }
 
-with open(dossier / "dataset_enseignement_superieur_2022.json", "w", encoding="utf-8") as fichier:
+with open(dossier_sortie / "dataset_enseignement_superieur_2022.json", "w", encoding="utf-8") as fichier:
     json.dump(dataset, fichier, ensure_ascii=False, indent=1)
-taille = (dossier / "dataset_enseignement_superieur_2022.json").stat().st_size / 1e6
+taille = (dossier_sortie / "dataset_enseignement_superieur_2022.json").stat().st_size / 1e6
 log(f"  dataset_enseignement_superieur_2022.json : {len(etablissements)} etablissements, "
     f"{dataset['metadonnees']['statistiques']['nb_formations']} formations, {taille:.1f} Mo")
 
@@ -646,7 +704,7 @@ for e in etablissements:
     i = e["identite"]
     if i["latitude"] is None or i["longitude"] is None:
         continue
-    s, ins_b, d, m, c = (e["selectivite"] or {}), (e["insertion"] or {}), (e["diplomes"] or {}), \
+    s, d, m, c = (e["selectivite"] or {}), (e["diplomes"] or {}), \
         (e["marche_locatif"] or {}), (e["indicateurs_calcules"] or {})
     features.append({
         "type": "Feature",
@@ -655,19 +713,39 @@ for e in etablissements:
             "uai": e["uai"], "nom": i["nom"], "type_etablissement": i["type_etablissement"],
             "statut": i["statut"], "commune": i["commune"], "region": i["region"],
             "site_web": i["site_web"],
+            "code_commune": i["code_commune"],
+            "origine_code_commune": i["provenance"]["origine_code_commune"],
             "nb_formations": s.get("nb_formations"),
             "pression_globale": s.get("pression_globale"),
             "taux_acces_pondere_pct": s.get("taux_acces_pondere_pct"),
-            "taux_emploi_12m_pondere": ins_b.get("taux_emploi_12m_pondere"),
-            "salaire_median_12m_pondere": ins_b.get("salaire_median_12m_pondere"),
             "nb_diplomes": d.get("nb_diplomes"),
             "loyer_1_2_pieces_eur_m2": m.get("loyer_1_2_pieces_eur_m2"),
             "loyer_3_pieces_plus_eur_m2": m.get("loyer_3_pieces_plus_eur_m2"),
-            "part_loyer_studio_dans_salaire_pct": c.get("part_loyer_studio_dans_salaire_pct"),
+            "loyer_studio_30m2_estime_eur": c.get("loyer_studio_30m2_estime_eur"),
             "couverture": e["couverture"],
+            "formations": [
+                {
+                    "code_formation": f["code_formation"],
+                    "filiere": f["filiere"],
+                    "type_formation": f["type_formation"],
+                    "specialite": f["specialite"],
+                    "code_secteur_disciplinaire": f["discipline"]["code"],
+                    "capacite": f["parcoursup"]["capacite"],
+                    "nb_candidats": f["parcoursup"]["nb_candidats"],
+                    "taux_acces_pct": f["parcoursup"]["taux_acces_pct"],
+                    "taux_emploi_12m_pondere": (f["insertion_discipline"] or {}).get("taux_emploi_12m_pondere"),
+                    "taux_emploi_stable_12m_pondere": (f["insertion_discipline"] or {}).get("taux_emploi_stable_12m_pondere"),
+                    "salaire_median_12m_pondere": (f["insertion_discipline"] or {}).get("salaire_median_12m_pondere"),
+                    "nb_diplomes_discipline": (f["diplomes_discipline"] or {}).get("nb_diplomes"),
+                    "part_loyer_salaire_discipline_pct": (f["ratio_loyer_salaire_discipline"] or {}).get(
+                        "part_loyer_salaire_discipline_pct"
+                    ),
+                }
+                for f in e["formations"]
+            ],
         },
     })
-with open(dossier / "etablissements_2022.geojson", "w", encoding="utf-8") as fichier:
+with open(dossier_sortie / "etablissements_2022.geojson", "w", encoding="utf-8") as fichier:
     json.dump({"type": "FeatureCollection", "features": features}, fichier, ensure_ascii=False)
 log(f"  etablissements_2022.geojson : {len(features)} points")
 
@@ -716,7 +794,6 @@ PROV = O({
 
 SCHEMA = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://example.org/schema/dataset_enseignement_superieur_2022.json",
     "title": "Etablissements de l'enseignement superieur : selectivite, insertion, loyers (2022)",
     "description": "Schema du jeu de donnees produit par 02_jointures_json.py. Les blocs null signifient "
                    "que la source ne contient pas l'etablissement (voir etablissements[].couverture).",
@@ -728,7 +805,7 @@ SCHEMA = {
             "type": "object",
             "description": "Description du jeu de donnees, de ses sources, methodes et limites",
             "required": ["titre", "description", "version", "date_generation", "annee_reference", "langue",
-                         "auteurs", "licence_dataset", "sources", "methodes", "limites_connues", "statistiques"],
+                         "auteurs", "licence_dataset", "sources", "geographie_inference", "methodes", "limites_connues", "statistiques"],
             "additionalProperties": False,
             "properties": {
                 "titre": {"type": "string"}, "description": {"type": "string"},
@@ -742,6 +819,21 @@ SCHEMA = {
                     "additionalProperties": False,
                     "properties": {k: {"type": "string"} for k in
                                    ["id", "nom", "url", "licence", "fichier_harmonise"]}}},
+                "geographie_inference": O({
+                    "millesime": I("Millesime geographique", 2000, False),
+                    "fichier_preuves": S("Table des codes inferes et des points controles", False),
+                    "sha256_preuves": S("Empreinte SHA-256 de la table des preuves", False),
+                    **{
+                        source: O({
+                            "producteur": S("Producteur", False),
+                            "url": S("Page de description", False),
+                            "ressource": S("Fichier jouant le role de reference", False),
+                            "licence": S("Licence de la source", False),
+                            "sha256": S("Empreinte SHA-256 de la ressource", False),
+                        })
+                        for source in ("cog", "contours")
+                    },
+                }),
                 "methodes": {"type": "object", "additionalProperties": {"type": "string"}},
                 "limites_connues": {"type": "array", "items": {"type": "string"}},
                 "statistiques": {"type": "object", "additionalProperties": True},
@@ -753,7 +845,7 @@ SCHEMA = {
                          "marche_locatif", "indicateurs_calcules", "formations"],
             "additionalProperties": False,
             "properties": {
-                "uai": {"type": "string", "pattern": "^[0-9]{7}[A-Z]$",
+                "uai": {"type": "string", "pattern": "^(?:[0-9]{7}|T[0-9]{6})[A-Z]$",
                         "description": "Code UAI principal de l'etablissement (identifiant unique)"},
                 "identite": O({
                     "nom": S("Nom de l'etablissement"),
@@ -776,6 +868,10 @@ SCHEMA = {
                         "source": S("referentiel ou complement", False),
                         "methode": S("Methode", False),
                         "origine_nom": S("Source du nom"), "origine_commune": S("Source de la commune"),
+                        "origine_code_commune": {
+                            "enum": ["referentiel", "sise", "inference_cog_2022", None],
+                            "description": "Code fourni par le referentiel ou SISE, ou code infere et verifie",
+                        },
                         "origine_coordonnees": S("Source des coordonnees"),
                     }, "Provenance de l'identite"),
                 }, "Identite et localisation"),
@@ -804,11 +900,6 @@ SCHEMA = {
                     "nb_sortants_6m": I("Sortants a 6 mois"), "nb_sortants_12m": I("Sortants a 12 mois"),
                     "nb_sortants_12m_avec_taux": I("Sortants couverts par un taux d'emploi a 12 mois"),
                     "nb_sortants_12m_avec_salaire": I("Sortants couverts par un salaire a 12 mois"),
-                    "taux_emploi_6m_pondere": N("Taux d'emploi a 6 mois, moyenne ponderee (%)", 0, 100),
-                    "taux_emploi_stable_6m_pondere": N("Taux d'emploi stable a 6 mois, ponderee (%)", 0, 100),
-                    "taux_emploi_12m_pondere": N("Taux d'emploi a 12 mois, ponderee (%)", 0, 100),
-                    "taux_emploi_stable_12m_pondere": N("Taux d'emploi stable a 12 mois, ponderee (%)", 0, 100),
-                    "salaire_median_12m_pondere": N("Moyenne ponderee des salaires medians a 12 mois", 0),
                     "par_type_diplome": {"type": "array", "description": "Detail par type de diplome",
                                          "items": O({
                                              "type_diplome": S("Type de diplome", False),
@@ -838,10 +929,9 @@ SCHEMA = {
                 }, "Loyers d'annonce de la commune (Carte des loyers)", nullable=True),
                 "indicateurs_calcules": O({
                     "loyer_studio_30m2_estime_eur": N("Loyer estime d'un studio de 30 m2 (EUR)", 0),
-                    "part_loyer_studio_dans_salaire_pct": N("Loyer estime / salaire median pondere (%)", 0),
                     "hypotheses": S("Hypotheses du calcul", False),
                     "provenance": PROV,
-                }, "Indicateurs calcules a partir de plusieurs sources", nullable=True),
+                }, "Estimation du loyer d'un studio", nullable=True),
                 "formations": {"type": "array", "description": "Formations Parcoursup de l'etablissement",
                                "items": O({
                                    "code_formation": S("Code de formation Parcoursup", False),
@@ -869,8 +959,8 @@ SCHEMA = {
                                    }),
                                    "niveau_appariement": {"type": "string", "enum": ["discipline", "etablissement"],
                                                           "description": "discipline : indicateurs InserSup/SISE "
-                                                          "propres a la discipline ; etablissement : seuls les "
-                                                          "indicateurs de l'etablissement s'appliquent"},
+                                                          "propres a la discipline ; etablissement : aucune "
+                                                          "jointure disciplinaire disponible"},
                                    "insertion_discipline": O({
                                        "nb_sortants_12m": I("Sortants a 12 mois"),
                                        "taux_emploi_12m_pondere": N("Taux d'emploi a 12 mois (%)", 0, 100),
@@ -879,6 +969,10 @@ SCHEMA = {
                                        "nb_lignes_source": I("Lignes InserSup agregees"),
                                        "provenance": PROV,
                                    }, nullable=True),
+                                   "ratio_loyer_salaire_discipline": O({
+                                       "part_loyer_salaire_discipline_pct": N("Part estimee du loyer dans le salaire (%)", 0, nullable=False),
+                                       "provenance": PROV,
+                                   }, "Ratio indicatif pour la commune de reference et le secteur disciplinaire", nullable=True),
                                    "diplomes_discipline": O({
                                        "nb_diplomes": I("Diplomes delivres"),
                                        "part_femmes_pct": N("Part de femmes (%)", 0, 100),
@@ -890,11 +984,11 @@ SCHEMA = {
         }},
     },
 }
-with open(dossier / "schema_dataset.json", "w", encoding="utf-8") as fichier:
+with open(dossier_sortie / "schema_dataset.json", "w", encoding="utf-8") as fichier:
     json.dump(SCHEMA, fichier, ensure_ascii=False, indent=1)
 log("  schema_dataset.json ecrit")
 
-with open(dossier / "rapport_jointures.txt", "w", encoding="utf-8") as fichier:
+with open(dossier_sortie / "rapport_jointures.txt", "w", encoding="utf-8") as fichier:
     fichier.write("\n".join(lignes_rapport) + "\n")
 log("  rapport_jointures.txt ecrit")
-log("\nTERMINE : lancez maintenant 03_validation.py")
+log("\nTERMINE : fichiers finaux dans output/.")

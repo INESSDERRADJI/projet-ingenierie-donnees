@@ -12,6 +12,8 @@ Necessite : pip install jsonschema
 Code de sortie 0 si tout est OK, 1 sinon.
 """
 
+import csv
+import hashlib
 import json
 import sys
 from collections import Counter
@@ -22,7 +24,9 @@ try:
 except ImportError:
     sys.exit("Module manquant : pip install jsonschema")
 
-dossier = Path(__file__).resolve().parent
+racine_projet = Path(__file__).resolve().parents[1]
+dossier = racine_projet / "output"
+dossier_intermediaire = racine_projet / "data" / "intermediate"
 
 
 def charger(nom):
@@ -95,9 +99,60 @@ for e in etabs:
 print("  Couverture coherente avec les blocs : verifie")
 
 # ---------------------------------------------------------------------------
-print("\n3. GEOJSON")
+print("\n3. RATIO LOYER / SALAIRE DISCIPLINAIRE")
+with (dossier_intermediaire / "loyers_communes.csv").open(encoding="utf-8-sig", newline="") as fichier:
+    loyers = {
+        r["code_commune"]: float(r["loyer_1_2_pieces"])
+        for r in csv.DictReader(fichier, delimiter=";") if r["loyer_1_2_pieces"]
+    }
+with (dossier_intermediaire / "insersup_uai_secteur.csv").open(encoding="utf-8-sig", newline="") as fichier:
+    salaires = {
+        (r["uai_principal"], r["code_secteur_disciplinaire"]): float(r["salaire_median_12m_pondere"])
+        for r in csv.DictReader(fichier, delimiter=";") if r["salaire_median_12m_pondere"]
+    }
+
+meta_geo = dataset["metadonnees"]["geographie_inference"]
+with (racine_projet / meta_geo["fichier_preuves"]).open("rb") as fichier:
+    if hashlib.file_digest(fichier, "sha256").hexdigest() != meta_geo["sha256_preuves"]:
+        erreurs.append("Empreinte de la table des preuves geographiques incorrecte")
+with (dossier_intermediaire / "communes_inferees_cog_2022.csv").open(encoding="utf-8-sig", newline="") as fichier:
+    preuves = {r["uai"]: r for r in csv.DictReader(fichier, delimiter=";")}
+for e in etabs:
+    identite = e["identite"]
+    code = identite["code_commune"]
+    origine = identite["provenance"]["origine_code_commune"]
+    if (code is None) != (origine is None):
+        erreurs.append(f"{e['uai']} : code commune et provenance incoherents")
+    if origine == "inference_cog_2022":
+        p = preuves.get(e["uai"])
+        if not p or code != p["code_commune"] or code not in loyers or not e["couverture"]["loyers"] or any(
+            identite[cle] != p[cle] for cle in ("commune", "code_departement")
+        ) or any(identite[axe] != float(p[axe]) for axe in ("latitude", "longitude")):
+            erreurs.append(f"{e['uai']} : code commune infere sans preuve concordante")
+
+nb_ratios = 0
+for e in etabs:
+    loyer = loyers.get(e["identite"]["code_commune"])
+    for f in e["formations"]:
+        salaire = salaires.get((e["uai"], f["discipline"]["code"]))
+        attendu = None
+        if loyer is not None and salaire is not None and salaire > 0:
+            attendu = {
+                "part_loyer_salaire_discipline_pct": round(100 * (loyer * 30) / salaire, 1),
+                "provenance": {"source": "loyers+insersup", "annee": 2022, "methode": "ratio_loyer_salaire_discipline"},
+            }
+        ratio = f["ratio_loyer_salaire_discipline"]
+        if ratio != attendu:
+            erreurs.append(f"{f['code_formation']} : ratio disciplinaire ou provenance incorrects")
+        nb_ratios += ratio is not None
+print(f"  {nb_ratios} ratios renseignes, {len(codes_formations) - nb_ratios} valeurs null")
+
+# ---------------------------------------------------------------------------
+print("\n4. GEOJSON")
 avec_coords = {e["uai"]: e for e in etabs if e["identite"]["latitude"] is not None}
 points = {f["properties"]["uai"]: f for f in geojson["features"]}
+if len(points) != len(geojson["features"]):
+    erreurs.append("GeoJSON : UAI en double")
 if set(points) != set(avec_coords):
     erreurs.append(f"GeoJSON : {len(points)} points pour {len(avec_coords)} etablissements avec coordonnees")
 else:
@@ -106,10 +161,43 @@ else:
         i = avec_coords[u]["identite"]
         if (lon, lat) != (i["longitude"], i["latitude"]):
             erreurs.append(f"GeoJSON : coordonnees differentes pour {u}")
-    print(f"  OK : {len(points)} points identiques au JSON")
+        fiches = f["properties"]["formations"]
+        formations_json = avec_coords[u]["formations"]
+        if [fiche["code_formation"] for fiche in fiches] != [formation["code_formation"] for formation in formations_json]:
+            erreurs.append(f"GeoJSON : liste des formations differente pour {u}")
+            continue
+        for fiche, formation in zip(fiches, formations_json):
+            insertion = formation["insertion_discipline"] or {}
+            diplome = formation["diplomes_discipline"] or {}
+            ratio = formation["ratio_loyer_salaire_discipline"] or {}
+            attendu = {
+                **{cle: formation[cle] for cle in ("code_formation", "filiere", "type_formation", "specialite")},
+                "code_secteur_disciplinaire": formation["discipline"]["code"],
+                **{cle: formation["parcoursup"][cle] for cle in ("capacite", "nb_candidats", "taux_acces_pct")},
+                **{cle: insertion.get(cle) for cle in (
+                    "taux_emploi_12m_pondere", "taux_emploi_stable_12m_pondere", "salaire_median_12m_pondere"
+                )},
+                "nb_diplomes_discipline": diplome.get("nb_diplomes"),
+                "part_loyer_salaire_discipline_pct": ratio.get("part_loyer_salaire_discipline_pct"),
+            }
+            if fiche != attendu:
+                erreurs.append(f"GeoJSON : donnees differentes pour la formation {fiche['code_formation']}")
+        identite = avec_coords[u]["identite"]
+        if (f["properties"]["code_commune"], f["properties"]["origine_code_commune"]) != (
+            identite["code_commune"], identite["provenance"]["origine_code_commune"]
+        ):
+            erreurs.append(f"GeoJSON : provenance du code commune differente pour {u}")
+        loyers_json = avec_coords[u]["marche_locatif"] or {}
+        for cle in ("loyer_1_2_pieces_eur_m2", "loyer_3_pieces_plus_eur_m2"):
+            if f["properties"].get(cle) != loyers_json.get(cle):
+                erreurs.append(f"GeoJSON : {cle} different pour {u}")
+        studio = (avec_coords[u]["indicateurs_calcules"] or {}).get("loyer_studio_30m2_estime_eur")
+        if f["properties"].get("loyer_studio_30m2_estime_eur") != studio:
+            erreurs.append(f"GeoJSON : loyer studio different pour {u}")
+    print(f"  {len(points)} points et leurs formations controles")
 
 # ---------------------------------------------------------------------------
-print("\n4. COUVERTURE (a citer dans la discussion critique)")
+print("\n5. COUVERTURE (a citer dans la discussion critique)")
 n = len(etabs)
 for cle in ["referentiel", "parcoursup", "insersup", "sise", "loyers", "coordonnees"]:
     k = sum(e["couverture"][cle] for e in etabs)
