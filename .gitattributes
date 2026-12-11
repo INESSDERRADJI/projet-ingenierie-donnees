@@ -1,0 +1,2 @@
+data/raw/fr-esr-insersup.csv filter=lfs diff=lfs merge=lfs -text
+data/raw/fr_esr_sise_diplomes_delivres_esr_public.csv filter=lfs diff=lfs merge=lfs -text
