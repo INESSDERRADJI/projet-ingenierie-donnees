@@ -1,3 +1,4 @@
+# exploration_parcoursup.py : regarde les 4 fichiers Parcoursup bruts (colonnes et lignes utiles).
 
 from pathlib import Path
 

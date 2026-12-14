@@ -1,3 +1,5 @@
+# harmonise.py : charge les 5 sources nettoyees et harmonise les codes (UAI, departement, commune, discipline).
+# Ecrit 5 CSV harmonises dans data/harmonized/.
 
 import pandas as pd
 from pathlib import Path

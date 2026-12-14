@@ -1,3 +1,4 @@
+# verification_avant_jointures.py : verifie les cles, la couverture et les annees avant de joindre les sources.
 
 import pandas as pd
 from pathlib import Path

@@ -34,12 +34,7 @@
   #details-etablissement section { border-top: 1px solid var(--trait); margin-top: 12px; padding-top: 8px; }
   #details-etablissement h3 { margin: 0 0 5px; font-size: 13px; }
   .point-etablissement { background: var(--couleur, #475569); border: 1px solid #222; border-radius: 50%; }
-  .licence { --couleur: #2563eb; }
-  .master { --couleur: #9333ea; }
-  .but { --couleur: #059669; }
-  .bts { --couleur: #ea580c; }
-  .autres { --couleur: #be185d; }
-  .plusieurs { --couleur: #475569; }
+  /* couleurs : voir typesCouleur dans le script */
   .marker-cluster-small, .marker-cluster-medium, .marker-cluster-large { background-color: rgba(107,119,133,.35); }
   .marker-cluster-small div, .marker-cluster-medium div, .marker-cluster-large div
     { background-color: rgba(75,85,99,.85); color: #fff; font-weight: 600; }
@@ -50,8 +45,6 @@
   .fiche dt { color: var(--discret); }
   .fiche dd { margin: 0; text-align: right; font-weight: 600; }
   .nd { color: #9aa5b1; font-weight: 400; font-style: italic; }
-  .badges { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 4px; }
-  .badge { font-size: 10.5px; padding: 1px 6px; border-radius: 9px; background: #e8edf7; color: var(--accent); }
   @media (max-width: 900px) {
     body { height: auto; min-height: 100%; grid-template-columns: 1fr; grid-template-rows: auto minmax(320px, 55vh) auto; }
     aside { border-right: 0; border-bottom: 1px solid var(--trait); }
@@ -61,8 +54,7 @@
 </head>
 <body>
 <aside>
-  <h1>Enseignement supérieur : sélectivité, insertion et loyers</h1>
-  <p class="sous">Données 2022 · un point = un établissement</p>
+  <h1>Liens entre sélectivité académique, insertion professionnelle et marché immobilier local pour les établissements de l'enseignement supérieur</h1>
 
   <label for="recherche">Établissement ou commune</label>
   <input id="recherche" type="search" placeholder="Nom d'établissement ou commune">
@@ -110,19 +102,15 @@ const carte = L.map("carte", {
   maxBounds: [[-85.0511, -180], [85.0511, 180]],
   maxBoundsViscosity: 1,
 }).setView([46.6, 2.5], 6);
-// Fonds de carte sans cle d'API, au choix dans le menu en haut a droite.
-// (CARTO exige desormais une cle ; tile.openstreetmap.org bloque les pages ouvertes en double-clic.)
+// deux fonds de carte sans cle d'API (menu en haut a droite)
 const fondGris = L.tileLayer(
   "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
   noWrap: true, maxZoom: 16, attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ" });
 const fondOsmFr = L.tileLayer("https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png", {
   noWrap: true, subdomains: "abc", maxZoom: 19,
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, OpenStreetMap France' });
-const fondOsm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-  noWrap: true, maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' });
 fondGris.addTo(carte);
-L.control.layers({ "Gris clair (Esri)": fondGris, "OpenStreetMap France": fondOsmFr,
-                   "OpenStreetMap (via serveur local)": fondOsm }, null, { position: "topright" }).addTo(carte);
+L.control.layers({ "Gris clair (Esri)": fondGris, "OpenStreetMap France": fondOsmFr }, null, { position: "topright" }).addTo(carte);
 const groupe = L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 40 });
 carte.addLayer(groupe);
 
@@ -166,10 +154,6 @@ function afficherDetails() {
     return;
   }
   const { p, resultats } = etablissementSelectionne;
-  const sources = [["referentiel", "Référentiel"], ["parcoursup", "Parcoursup"],
-                   ["insersup", "InserSup"], ["sise", "SISE"], ["loyers", "Loyers"]];
-  const badges = sources.filter(([cle]) => p.couverture[cle])
-    .map(([, nom]) => `<span class="badge">${nom}</span>`).join("");
   const lieu = [p.commune, p.region].filter(Boolean).map(echapper).join(", ");
   const type = [p.type_etablissement, p.statut].filter(Boolean).map(echapper).join(" · ");
   const loyers = section("Loyers de la commune de référence", [
@@ -185,7 +169,6 @@ function afficherDetails() {
   panneau.innerHTML = `
     <h2>${echapper(p.nom || p.uai)}</h2>
     <p class="sous">${type ? type + "<br>" : ""}${lieu ? lieu + " · " : ""}UAI ${echapper(p.uai)}</p>
-    ${badges ? `<div class="badges">${badges}</div>` : ""}
     ${loyers}
     ${resultats.length ? `
       <label for="formation-selection">Formation (${resultats.length})</label>
@@ -223,25 +206,34 @@ remplirListe("type-formation", "Tous les types de formation",
   entites.flatMap((f) => f.properties.formations.map((formation) => formation.type_formation)));
 
 const typesCouleur = [
-  ["licence", "Licence"],
-  ["master", "Master"],
-  ["but", "BUT"],
-  ["bts", "BTS"],
-  ["autres", "Autres types"],
-  ["plusieurs", "Plusieurs types"],
+  ["Licence", "#2563eb", "licence"],
+  ["Double licence", "#60a5fa", "double licence"],
+  ["BUT", "#059669", "but"],
+  ["BTS", "#ea580c", "bts"],
+  ["CPGE", "#eab308", "cpge"],
+  ["Ingénieur", "#7c3aed", "formation d'ingenieur"],
+  ["École de commerce", "#db2777", "formation des ecoles de commerce"],
+  ["Infirmier", "#dc2626", "d.e infirmier"],
+  ["DN MADE", "#0891b2", "dn made"],
+  ["Mention complémentaire", "#84cc16", "mention complementaire"],
+  ["Autres types", "#9ca3af", ""],
+  ["Plusieurs types", "#1f2937", ""],
 ];
-const icones = new Map(typesCouleur.map(([classe]) => [
-  classe, L.divIcon({ className: `point-etablissement ${classe}`, iconSize: [14, 14] }),
+const couleurs = Object.fromEntries(typesCouleur.map(([nom, c]) => [nom, c]));
+const icones = new Map(typesCouleur.map(([nom, c]) => [
+  nom, L.divIcon({ className: "", html: `<span class="point-etablissement" style="--couleur:${c}; display:block; width:14px; height:14px"></span>`, iconSize: [14, 14] }),
 ]));
-el("legende").innerHTML = typesCouleur.map(([classe, nom]) =>
-  `<li><span class="point-etablissement ${classe}" aria-hidden="true"></span>${nom}</li>`).join("");
+el("legende").innerHTML = typesCouleur.map(([nom, c]) =>
+  `<li><span class="point-etablissement" style="--couleur:${c}" aria-hidden="true"></span>${nom}</li>`).join("");
 
+function categorie(type) {
+  const t = typesCouleur.find(([, , debut]) => debut && type.startsWith(debut));
+  return t ? t[0] : "Autres types";
+}
 function couleurFormations(formations) {
-  const types = new Set(formations.map((f) => normaliser(f.type_formation)).filter(Boolean));
-  if (types.size > 1) return "plusieurs";
-  const type = types.values().next().value || "";
-  if (/^(licence|master|but|bts)(?:\b|$)/.test(type)) return type.split(/\W/, 1)[0];
-  return "autres";
+  const cats = new Set(formations.map((f) => normaliser(f.type_formation)).filter(Boolean).map(categorie));
+  if (cats.size > 1) return "Plusieurs types";
+  return cats.size ? [...cats][0] : "Autres types";
 }
 
 const index = entites.map((f) => {

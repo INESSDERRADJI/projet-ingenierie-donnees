@@ -1,3 +1,5 @@
+# nettoyage_insersup.py : nettoie le fichier InserSup brut.
+
 from pathlib import Path
 
 import pandas as pd

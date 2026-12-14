@@ -3,7 +3,7 @@
   "titre": "Etablissements de l'enseignement superieur francais : selectivite, insertion professionnelle et marche locatif local (2022)",
   "description": "Jeu de donnees original construit en croisant cinq sources ouvertes. Chaque etablissement (UAI principal) regroupe son identite, sa selectivite (Parcoursup), l'insertion de ses diplomes (InserSup), ses diplomes delivres (SISE), les loyers d'annonce de sa commune (Carte des loyers) et ses formations.",
   "version": "1.2",
-  "date_generation": "2026-12-11",
+  "date_generation": "2026-12-14",
   "annee_reference": 2022,
   "langue": "fr",
   "auteurs": [

@@ -1,26 +1,6 @@
 """
-02_jointures_json.py
-====================
-ETAPE 2 : joindre les sources et produire le dataset final.
-
-Unite centrale : l'ETABLISSEMENT (UAI principal). Chaque etablissement contient
-  - son identite (referentiel, avec complements SISE / InserSup / Parcoursup si absent),
-  - un bloc selectivite (Parcoursup), insertion (InserSup), diplomes (SISE),
-    marche locatif (Carte des loyers), des indicateurs calcules,
-  - la liste de ses formations Parcoursup, avec les indicateurs InserSup/SISE de leur
-    discipline quand l'association a pu etre faite (niveau_appariement = "discipline").
-
-Perimetre : etablissements presents dans le referentiel, InserSup ou SISE.
-Les etablissements presents UNIQUEMENT dans Parcoursup (surtout des lycees avec BTS,
-CPGE...) sont ecrits a part dans hors_perimetre_parcoursup.csv
-(mettre INCLURE_PARCOURSUP_SEUL = True pour les integrer au JSON).
-
-Entrees  : data/intermediate/ et data/harmonized/referentiel_harmonise.csv
-Sorties dans output/ : dataset_enseignement_superieur_2022.json
-           schema_dataset.json
-           etablissements_2022.geojson   (version legere pour la carte)
-           hors_perimetre_parcoursup.csv (vide si le perimetre est elargi)
-           rapport_jointures.txt
+02_jointures_json.py : etape 2 du pipeline.
+Joint les cinq sources par etablissement, puis ecrit le JSON final, son schema, le GeoJSON et le rapport de jointures.
 """
 
 import json
@@ -36,11 +16,10 @@ dossier_harmonise = racine_projet / "data" / "harmonized"
 dossier_intermediaire = racine_projet / "data" / "intermediate"
 dossier_sortie = racine_projet / "output"
 
-# ---------------------------------------------------------------------------
 # Parametres
-# ---------------------------------------------------------------------------
-INCLURE_PARCOURSUP_SEUL = True   # True : garder aussi les etablissements Parcoursup seul
-SURFACE_STUDIO_M2 = 30            # hypothese pour l'indicateur loyer_studio_30m2_estime
+# Parametres
+INCLURE_PARCOURSUP_SEUL = True   # True : on garde aussi les etablissements presents seulement dans Parcoursup
+SURFACE_STUDIO_M2 = 30            # surface du studio pour estimer le loyer
 ANNEE = 2022
 VERSION = "1.2"
 
@@ -169,9 +148,7 @@ METADONNEES = {
     ],
 }
 
-# ---------------------------------------------------------------------------
 # Outils
-# ---------------------------------------------------------------------------
 lignes_rapport = []
 
 
@@ -181,7 +158,7 @@ def log(texte=""):
 
 
 def lire(chemin, texte=()):
-    """Lit un CSV ; toutes les colonnes sont numeriques sauf celles listees dans `texte`."""
+    """Lit un CSV (tout en nombres sauf les colonnes de `texte`)."""
     df = pd.read_csv(chemin, sep=";", encoding="utf-8-sig", dtype=str)
     for c in df.columns:
         if c not in texte:
@@ -195,7 +172,7 @@ def prefixer(df, prefixe, cle="uai_principal"):
 
 
 def joindre(base, table, nom, gauche="uai", droite="uai", validation="one_to_one"):
-    """Jointure gauche controlee : le nombre de lignes ne doit pas changer."""
+    """Jointure gauche : verifie que le nombre de lignes ne change pas."""
     marqueur = f"present_{nom}"
     table = table.assign(**{marqueur: True})
     avant = len(base)
@@ -212,8 +189,7 @@ def joindre(base, table, nom, gauche="uai", droite="uai", validation="one_to_one
 
 
 def coalescer(base, nom, candidats):
-    """Remplit base[nom] avec la premiere valeur disponible parmi `candidats`
-    [(source, colonne), ...] et garde la source dans base[nom + '_source']."""
+    """Remplit base[nom] avec la premiere valeur disponible dans `candidats` (et garde la source)."""
     valeur = pd.Series([None] * len(base), index=base.index, dtype="object")
     source = pd.Series([None] * len(base), index=base.index, dtype="object")
     for src, col in candidats:
@@ -225,7 +201,7 @@ def coalescer(base, nom, candidats):
 
 
 def v(x, nd=None):
-    """Valeur JSON : NaN -> None, types numpy -> types Python, arrondi optionnel."""
+    """Convertit une valeur pour le JSON (NaN -> None, arrondi possible)."""
     if x is None or (not isinstance(x, (list, dict)) and pd.isna(x)):
         return None
     if isinstance(x, (np.integer,)):
@@ -238,7 +214,7 @@ def v(x, nd=None):
 
 
 def vi(x):
-    """Entier JSON ou None."""
+    """Entier pour le JSON, ou None."""
     x = v(x)
     return None if x is None else int(round(x))
 
@@ -251,14 +227,13 @@ def haversine_km(lat1, lon1, lat2, lon2):
     return 2 * r * math.asin(math.sqrt(a))
 
 
-# ---------------------------------------------------------------------------
 # 1. Lecture
-# ---------------------------------------------------------------------------
 log("=" * 70)
 log(f"RAPPORT DE JOINTURES - genere le {date.today().isoformat()}")
 log("=" * 70)
 log("\n1. LECTURE DES FICHIERS")
 
+# referentiel et Parcoursup
 ref = lire(dossier_harmonise / "referentiel_harmonise.csv", texte=[
     "code_uai", "code_uai_2", "anciens_uai", "id_paysage", "etablissement", "nom_court", "sigle",
     "type_etablissement", "statut_etablissement", "statut_juridique", "site_web", "code_commune",
@@ -276,7 +251,7 @@ si = lire(dossier_intermediaire / "etab_sise.csv", texte=[
 ])
 si_niveau = lire(dossier_intermediaire / "etab_sise_par_niveau.csv", texte=["uai_principal", "regroupement_diplome"])
 loyers = lire(dossier_intermediaire / "loyers_communes.csv", texte=["code_commune", "nom_commune"])
-# Ces deux caracteres Windows-1252 ont ete lus comme des controles Latin-1.
+# corrige deux caracteres mal lus (oe)
 loyers["nom_commune"] = loyers["nom_commune"].str.translate({0x8C: "\u0152", 0x9C: "\u0153"})
 libelles = lire(dossier_intermediaire / "libelles_disciplines.csv", texte=["code_secteur_disciplinaire", "libelle"])
 formations = lire(dossier_intermediaire / "formations_parcoursup.csv", texte=[
@@ -290,6 +265,7 @@ f_si = lire(dossier_intermediaire / "sise_uai_secteur.csv", texte=["uai_principa
 log(f"  Referentiel {len(ref)} | Parcoursup {len(ps)} etab. ({len(formations)} formations) | "
     f"InserSup {len(ins)} | SISE {len(si)} | Loyers {len(loyers)} communes")
 
+# referentiel : un UAI par ligne
 ref = ref.rename(columns={"code_uai": "uai"})
 assert not ref["uai"].duplicated().any(), "UAI en double dans le referentiel"
 ref["uai_secondaire"] = ref["code_uai_2"]
@@ -297,11 +273,10 @@ ref = ref.drop(columns=["code_uai_2"])
 ref = ref.add_prefix("ref_").rename(columns={"ref_uai": "uai"})
 ps, ins, si = prefixer(ps, "ps_"), prefixer(ins, "is_"), prefixer(si, "si_")
 
-# ---------------------------------------------------------------------------
 # 2. Perimetre
-# ---------------------------------------------------------------------------
 log("\n2. PERIMETRE")
 uai_ref, uai_is, uai_si, uai_ps = set(ref["uai"]), set(ins["uai"]), set(si["uai"]), set(ps["uai"])
+# perimetre = referentiel, InserSup ou SISE
 perimetre = uai_ref | uai_is | uai_si
 hors_perimetre = uai_ps - perimetre
 log(f"  Etablissements dans le perimetre (referentiel U InserSup U SISE) : {len(perimetre)}")
@@ -310,13 +285,12 @@ log(f"  Etablissements Parcoursup seul (hors perimetre) : {len(hors_perimetre)}"
 if INCLURE_PARCOURSUP_SEUL:
     perimetre = perimetre | hors_perimetre
     log(f"  -> INCLURE_PARCOURSUP_SEUL = True : perimetre porte a {len(perimetre)}")
+# etablissements Parcoursup seul (fichier a part)
 hp = ps[~ps["uai"].isin(perimetre)]
 hp.to_csv(dossier_sortie / "hors_perimetre_parcoursup.csv", sep=";", index=False, encoding="utf-8-sig")
 log(f"  -> hors_perimetre_parcoursup.csv : {len(hp)} lignes pour le perimetre effectif")
 
-# ---------------------------------------------------------------------------
 # 3. Jointures au niveau etablissement
-# ---------------------------------------------------------------------------
 log("\n3. JOINTURES ETABLISSEMENT (partant de la liste des UAI du perimetre)")
 base = pd.DataFrame({"uai": sorted(perimetre)})
 log(f"  base                   {len(base)} lignes")
@@ -325,7 +299,7 @@ base = joindre(base, ps, "parcoursup")
 base = joindre(base, ins, "insersup")
 base = joindre(base, si, "sise")
 
-# Coordonnees : on n'utilise une source que si latitude ET longitude sont toutes les deux presentes
+# coordonnees : une source n'est utilisee que si latitude et longitude sont presentes
 for lat, lon, nom in [("ref_latitude", "ref_longitude", "referentiel"), ("ps_lat", "ps_lon", "parcoursup")]:
     incomplets = base[lat].isna() != base[lon].isna()
     if incomplets.any():
@@ -333,7 +307,7 @@ for lat, lon, nom in [("ref_latitude", "ref_longitude", "referentiel"), ("ps_lat
             + ", ".join(base.loc[incomplets, "uai"]))
         base.loc[incomplets, [lat, lon]] = np.nan
 
-# Identite : referentiel d'abord, puis complements
+# identite : referentiel d'abord, puis les autres sources
 coalescer(base, "nom", [("referentiel", "ref_etablissement"), ("sise", "si_nom"),
                         ("insersup", "is_nom"), ("parcoursup", "ps_nom")])
 coalescer(base, "type_etablissement", [("referentiel", "ref_type_etablissement"),
@@ -354,7 +328,7 @@ coalescer(base, "longitude", [("referentiel", "ref_longitude"), ("parcoursup", "
 base["latitude"] = pd.to_numeric(base["latitude"], errors="coerce")
 base["longitude"] = pd.to_numeric(base["longitude"], errors="coerce")
 
-# Completer les codes absents uniquement avec les correspondances GPS verifiees.
+# complete les codes commune manquants (inference verifiee par GPS)
 preuves = lire(
     dossier_intermediaire / "communes_inferees_cog_2022.csv",
     texte=["uai", "code_commune", "commune", "code_departement"],
@@ -373,7 +347,7 @@ assert candidats.loc[inference, "code_commune"].isin(loyers["code_commune"]).all
 base.loc[inference, "code_commune"] = candidats.loc[inference, "code_commune"]
 base.loc[inference, "code_commune_source"] = "inference_cog_2022"
 
-# Loyers via le code commune
+# jointure des loyers par code commune
 log("\n4. JOINTURE LOYERS (code commune)")
 loyers = prefixer(loyers.rename(columns={"code_commune": "uai_principal"}), "loy_")
 loyers = loyers.rename(columns={"uai": "code_commune"})
@@ -388,12 +362,10 @@ if len(non_trouves):
         + ", ".join(sorted(non_trouves["code_commune"].unique())))
     log("    (communes d'outre-mer ou etrangeres, non couvertes par la source)")
 
-# Indicateurs calcules
+# indicateurs calcules (loyer du studio)
 base["loyer_studio_30m2_estime"] = base["loy_loyer_1_2_pieces"] * SURFACE_STUDIO_M2
 
-# ---------------------------------------------------------------------------
 # 5. Formations (niveau fin)
-# ---------------------------------------------------------------------------
 log("\n5. FORMATIONS ET INDICATEURS PAR DISCIPLINE")
 formations = formations.rename(columns={"uai_principal": "uai"})
 n_total = len(formations)
@@ -404,6 +376,7 @@ f_ins = f_ins.rename(columns={"uai_principal": "uai"}).add_prefix("fi_").rename(
     columns={"fi_uai": "uai", "fi_code_secteur_disciplinaire": "code_secteur_disciplinaire"})
 f_si = f_si.rename(columns={"uai_principal": "uai"}).add_prefix("fs_").rename(
     columns={"fs_uai": "uai", "fs_code_secteur_disciplinaire": "code_secteur_disciplinaire"})
+# jointure des indicateurs par discipline
 cles_disc = ["uai", "code_secteur_disciplinaire"]
 
 
@@ -428,9 +401,7 @@ log("  Niveau d'appariement :")
 for k, n in formations["niveau_appariement"].value_counts().items():
     log(f"    {k:<14} {n}")
 
-# ---------------------------------------------------------------------------
 # 6. Controles de coherence
-# ---------------------------------------------------------------------------
 log("\n6. CONTROLES")
 assert not base["uai"].duplicated().any()
 log(f"  UAI uniques dans le dataset : OK ({len(base)})")
@@ -441,7 +412,7 @@ toutes = base[["present_parcoursup", "present_insersup", "present_sise", "presen
 log(f"  Etablissements avec les 4 blocs (selectivite, insertion, diplomes, loyers) : {int(toutes.sum())}")
 log(f"  Etablissements sans coordonnees : {int(base['latitude'].isna().sum())}")
 
-# Ecart entre coordonnees du referentiel et site Parcoursup (detecte les mauvais rattachements)
+# distance entre referentiel et Parcoursup (pour reperer les erreurs)
 ecarts = []
 communs = base.dropna(subset=["ref_latitude", "ref_longitude", "ps_lat", "ps_lon"])
 for r in communs.itertuples():
@@ -454,21 +425,21 @@ if ecarts:
     for d, u, n in ecarts[:5]:
         log(f"    {d:7.0f} km  {u}  {n}")
 
-# Coherence InserSup / SISE : meme ordre de grandeur ?
+# InserSup et SISE sont-ils comparables ?
 both = base[base["present_insersup"] & base["present_sise"]]
 log(f"  Etablissements dans InserSup ET SISE : {len(both)}")
 log("  (pas de controle numerique : sortants InserSup et diplomes SISE n'ont pas le meme perimetre)")
 
-# ---------------------------------------------------------------------------
 # 7. Construction du JSON
-# ---------------------------------------------------------------------------
 log("\n7. CONSTRUCTION DU JSON")
 
 
+# objet provenance (source, annee, methode)
 def prov(source, methode):
     return {"source": source, "annee": ANNEE, "methode": methode}
 
 
+# bloc identite
 def bloc_identite(r):
     ref_ok = r["present_referentiel"]
     return {
@@ -508,6 +479,7 @@ def bloc_identite(r):
     }
 
 
+# bloc selectivite (Parcoursup)
 def bloc_selectivite(r):
     if not r["present_parcoursup"]:
         return None
@@ -526,6 +498,7 @@ def bloc_selectivite(r):
     }
 
 
+# bloc insertion (InserSup)
 def bloc_insertion(r, types_is):
     if not r["present_insersup"]:
         return None
@@ -541,6 +514,7 @@ def bloc_insertion(r, types_is):
     }
 
 
+# bloc diplomes (SISE)
 def bloc_diplomes(r, niveaux_si):
     if not r["present_sise"]:
         return None
@@ -556,6 +530,7 @@ def bloc_diplomes(r, niveaux_si):
     }
 
 
+# bloc marche locatif (loyers)
 def bloc_loyers(r):
     if not r["present_loyers"]:
         return None
@@ -568,6 +543,7 @@ def bloc_loyers(r):
     }
 
 
+# bloc indicateurs calcules
 def bloc_calcules(r):
     studio = v(r["loyer_studio_30m2_estime"], 0)
     if studio is None:
@@ -579,7 +555,7 @@ def bloc_calcules(r):
     }
 
 
-# Dictionnaires auxiliaires
+# dictionnaires pour retrouver les details par etablissement
 types_is = {}
 for r in ins_type.itertuples():
     types_is.setdefault(r.uai_principal, []).append({
@@ -593,6 +569,7 @@ for r in si_niveau.itertuples():
     niveaux_si.setdefault(r.uai_principal, {})[r.regroupement_diplome] = vi(r.nb_diplomes)
 
 
+# une formation avec ses indicateurs
 def bloc_formation(f, loyer_studio):
     code = v(f["code_secteur_disciplinaire"])
     possibles = v(f["disciplines_possibles"])
@@ -659,6 +636,7 @@ for uai, groupe in formations.groupby("uai"):
     loyer_studio = v(loyers_studio_par_uai[uai])
     formations_par_uai[uai] = [bloc_formation(f, loyer_studio) for f in groupe.to_dict("records")]
 
+# un dictionnaire par etablissement
 etablissements = []
 for r in base.to_dict("records"):
     liste = formations_par_uai.get(r["uai"], [])
@@ -690,15 +668,14 @@ dataset["metadonnees"]["statistiques"] = {
     "perimetre": "referentiel + InserSup + SISE" + (" + Parcoursup seul" if INCLURE_PARCOURSUP_SEUL else ""),
 }
 
+# ecriture du JSON
 with open(dossier_sortie / "dataset_enseignement_superieur_2022.json", "w", encoding="utf-8") as fichier:
     json.dump(dataset, fichier, ensure_ascii=False, indent=1)
 taille = (dossier_sortie / "dataset_enseignement_superieur_2022.json").stat().st_size / 1e6
 log(f"  dataset_enseignement_superieur_2022.json : {len(etablissements)} etablissements, "
     f"{dataset['metadonnees']['statistiques']['nb_formations']} formations, {taille:.1f} Mo")
 
-# ---------------------------------------------------------------------------
 # 8. GeoJSON leger pour la carte
-# ---------------------------------------------------------------------------
 features = []
 for e in etablissements:
     i = e["identite"]
@@ -749,11 +726,10 @@ with open(dossier_sortie / "etablissements_2022.geojson", "w", encoding="utf-8")
     json.dump({"type": "FeatureCollection", "features": features}, fichier, ensure_ascii=False)
 log(f"  etablissements_2022.geojson : {len(features)} points")
 
-# ---------------------------------------------------------------------------
 # 9. Schema JSON
-# ---------------------------------------------------------------------------
 
 
+# petites fonctions pour ecrire le schema
 def T(type_, desc, nullable=True, **kw):
     t = [type_, "null"] if nullable else type_
     return {"type": t, "description": desc, **kw}
@@ -792,6 +768,7 @@ PROV = O({
     "methode": S("Cle de metadonnees.methodes decrivant le calcul ou la jointure", False),
 }, "Provenance de l'information")
 
+# le schema complet
 SCHEMA = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "Etablissements de l'enseignement superieur : selectivite, insertion, loyers (2022)",
@@ -988,6 +965,7 @@ with open(dossier_sortie / "schema_dataset.json", "w", encoding="utf-8") as fich
     json.dump(SCHEMA, fichier, ensure_ascii=False, indent=1)
 log("  schema_dataset.json ecrit")
 
+# sauvegarde du rapport
 with open(dossier_sortie / "rapport_jointures.txt", "w", encoding="utf-8") as fichier:
     fichier.write("\n".join(lignes_rapport) + "\n")
 log("  rapport_jointures.txt ecrit")

@@ -1,3 +1,6 @@
+# preparation_jointures.py : prepare les jointures (loyers par commune, table des UAI, correspondance des disciplines).
+# Ne fusionne pas encore les sources.
+
 import pandas as pd
 import unicodedata
 from pathlib import Path

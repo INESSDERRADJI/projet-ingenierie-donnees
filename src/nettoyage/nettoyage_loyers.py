@@ -1,3 +1,5 @@
+# nettoyage_loyers.py : nettoie les loyers (1 a 2 pieces et 3 pieces ou plus).
+
 from pathlib import Path
 
 import pandas as pd

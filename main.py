@@ -1,3 +1,5 @@
+# main.py : lance toutes les etapes du pipeline dans l'ordre, et s'arrete a la premiere erreur.
+
 from pathlib import Path
 import subprocess
 import sys

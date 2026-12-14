@@ -1,3 +1,4 @@
+# nettoyage_parcoursup.py : nettoie Parcoursup (2022 a 2025) et calcule la pression.
 
 from pathlib import Path
 

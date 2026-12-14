@@ -1,15 +1,6 @@
 """
-03_validation.py
-================
-ETAPE 3 : verifier le dataset final.
-
-  1. Validation du JSON avec son schema (JSON Schema, brouillon 2020-12)
-  2. Controles de coherence entre les niveaux (etablissement / formations)
-  3. Coherence du GeoJSON avec le JSON
-  4. Resume de couverture (utile pour la discussion critique du rapport)
-
-Necessite : pip install jsonschema
-Code de sortie 0 si tout est OK, 1 sinon.
+03_validation.py : etape 3 du pipeline.
+Verifie le JSON avec son schema et controle qu'il est coherent avec le GeoJSON (sortie 1 si probleme).
 """
 
 import csv
@@ -29,18 +20,20 @@ dossier = racine_projet / "output"
 dossier_intermediaire = racine_projet / "data" / "intermediate"
 
 
+# lit un fichier JSON du dossier output
 def charger(nom):
     with open(dossier / nom, encoding="utf-8") as f:
         return json.load(f)
 
 
+# chargement des fichiers
 dataset = charger("dataset_enseignement_superieur_2022.json")
 schema = charger("schema_dataset.json")
 geojson = charger("etablissements_2022.geojson")
 etabs = dataset["etablissements"]
 erreurs = []
 
-# ---------------------------------------------------------------------------
+# 1. validation par le schema
 print("1. VALIDATION PAR LE SCHEMA")
 Draft202012Validator.check_schema(schema)
 validateur = Draft202012Validator(schema)
@@ -53,7 +46,7 @@ if problemes:
 else:
     print(f"  OK : {len(etabs)} etablissements conformes au schema")
 
-# ---------------------------------------------------------------------------
+# 2. coherence entre les niveaux
 print("\n2. COHERENCE ENTRE LES NIVEAUX")
 uai = [e["uai"] for e in etabs]
 if len(uai) != len(set(uai)):
@@ -61,12 +54,14 @@ if len(uai) != len(set(uai)):
 else:
     print(f"  OK : {len(uai)} UAI uniques")
 
+# les codes de formation doivent etre uniques
 codes_formations = [f["code_formation"] for e in etabs for f in e["formations"]]
 if len(codes_formations) != len(set(codes_formations)):
     erreurs.append("code_formation present dans plusieurs etablissements")
 else:
     print(f"  OK : {len(codes_formations)} formations, codes uniques")
 
+# les sommes des formations doivent egaler celles de l'etablissement
 incoherents = 0
 for e in etabs:
     s, formations = e["selectivite"], e["formations"]
@@ -86,6 +81,7 @@ for e in etabs:
             erreurs.append(f"{e['uai']} : {nom} etablissement={attendu} != somme des formations={calcule}")
 print(f"  Sommes etablissement vs formations : {'OK' if not incoherents else str(incoherents) + ' ecart(s)'}")
 
+# un bloc existe seulement si la source couvre l'etablissement
 for e in etabs:
     c = e["couverture"]
     for cle, bloc in [("parcoursup", "selectivite"), ("insersup", "insertion"),
@@ -98,25 +94,29 @@ for e in etabs:
         erreurs.append(f"{e['uai']} : nom manquant")
 print("  Couverture coherente avec les blocs : verifie")
 
-# ---------------------------------------------------------------------------
+# 3. ratio loyer / salaire par discipline
 print("\n3. RATIO LOYER / SALAIRE DISCIPLINAIRE")
+# loyers par commune
 with (dossier_intermediaire / "loyers_communes.csv").open(encoding="utf-8-sig", newline="") as fichier:
     loyers = {
         r["code_commune"]: float(r["loyer_1_2_pieces"])
         for r in csv.DictReader(fichier, delimiter=";") if r["loyer_1_2_pieces"]
     }
+# salaires par etablissement et discipline
 with (dossier_intermediaire / "insersup_uai_secteur.csv").open(encoding="utf-8-sig", newline="") as fichier:
     salaires = {
         (r["uai_principal"], r["code_secteur_disciplinaire"]): float(r["salaire_median_12m_pondere"])
         for r in csv.DictReader(fichier, delimiter=";") if r["salaire_median_12m_pondere"]
     }
 
+# verifie la table des preuves (empreinte SHA-256)
 meta_geo = dataset["metadonnees"]["geographie_inference"]
 with (racine_projet / meta_geo["fichier_preuves"]).open("rb") as fichier:
     if hashlib.file_digest(fichier, "sha256").hexdigest() != meta_geo["sha256_preuves"]:
         erreurs.append("Empreinte de la table des preuves geographiques incorrecte")
 with (dossier_intermediaire / "communes_inferees_cog_2022.csv").open(encoding="utf-8-sig", newline="") as fichier:
     preuves = {r["uai"]: r for r in csv.DictReader(fichier, delimiter=";")}
+# un code commune infere doit avoir une preuve
 for e in etabs:
     identite = e["identite"]
     code = identite["code_commune"]
@@ -130,6 +130,7 @@ for e in etabs:
         ) or any(identite[axe] != float(p[axe]) for axe in ("latitude", "longitude")):
             erreurs.append(f"{e['uai']} : code commune infere sans preuve concordante")
 
+# le ratio doit etre recalcule a l'identique
 nb_ratios = 0
 for e in etabs:
     loyer = loyers.get(e["identite"]["code_commune"])
@@ -147,10 +148,12 @@ for e in etabs:
         nb_ratios += ratio is not None
 print(f"  {nb_ratios} ratios renseignes, {len(codes_formations) - nb_ratios} valeurs null")
 
-# ---------------------------------------------------------------------------
+# 4. coherence avec le GeoJSON
 print("\n4. GEOJSON")
+# etablissements avec coordonnees, points du GeoJSON
 avec_coords = {e["uai"]: e for e in etabs if e["identite"]["latitude"] is not None}
 points = {f["properties"]["uai"]: f for f in geojson["features"]}
+# pas de doublon dans le GeoJSON
 if len(points) != len(geojson["features"]):
     erreurs.append("GeoJSON : UAI en double")
 if set(points) != set(avec_coords):
@@ -196,8 +199,9 @@ else:
             erreurs.append(f"GeoJSON : loyer studio different pour {u}")
     print(f"  {len(points)} points et leurs formations controles")
 
-# ---------------------------------------------------------------------------
+# 5. couverture (pour la discussion critique)
 print("\n5. COUVERTURE (a citer dans la discussion critique)")
+# part des etablissements couverts par chaque source
 n = len(etabs)
 for cle in ["referentiel", "parcoursup", "insersup", "sise", "loyers", "coordonnees"]:
     k = sum(e["couverture"][cle] for e in etabs)
@@ -205,6 +209,7 @@ for cle in ["referentiel", "parcoursup", "insersup", "sise", "loyers", "coordonn
 complets = sum(all(e["couverture"][c] for c in ["parcoursup", "insersup", "sise", "loyers"]) for e in etabs)
 print(f"  les 4 blocs  {complets:>4} / {n}  ({complets / n:.0%})")
 
+# repartition des formations
 formations = [f for e in etabs for f in e["formations"]]
 niveaux = Counter(f["niveau_appariement"] for f in formations)
 print(f"\n  Formations : {len(formations)}")
@@ -213,7 +218,7 @@ for cle, k in niveaux.items():
 statuts = Counter(f["discipline"]["statut_association"] for f in formations)
 print("    statuts de discipline :", dict(statuts))
 
-# ---------------------------------------------------------------------------
+# resultat final
 print("\nRESULTAT")
 if erreurs:
     for e in erreurs[:30]:
