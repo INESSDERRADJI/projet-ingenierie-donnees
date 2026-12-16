@@ -32,30 +32,6 @@ Le pipeline démarre à partir des fichiers de `data/cleaned/`. Les jointures
 et la validation lisent aussi `data/raw/fr-esr-parcoursup_2022.csv` pour
 retrouver les identifiants Paysage par code de formation et UAI source.
 
-## Arborescence
-
-```text
-.
-├── data/
-│   ├── raw/            # Données d’origine
-│   ├── cleaned/        # Entrées du pipeline
-│   ├── harmonized/     # Cinq CSV harmonisés
-│   └── intermediate/  # Correspondances et tables préparées
-├── src/
-│   ├── exploration/
-│   ├── nettoyage/
-│   ├── harmonise.py
-│   ├── preparation_jointures.py
-│   ├── 01_ajustement.py
-│   ├── 02_jointures_json.py
-│   ├── 03_validation.py
-│   └── 04_carte.py
-├── output/             # Résultats finaux
-├── documentation/
-├── main.py
-├── requirements.txt
-└── LICENSE-DATA
-```
 
 ## Rôle des scripts
 
@@ -115,39 +91,3 @@ l’institution. Les liens inverses sont construits en mémoire sans ajouter
 de formation au JSON. La recherche de formation accepte aussi le code,
 la commune du site et le nom de l’établissement d’origine.
 
-## Limites
-
-- Les données se rapportent à 2022. Les sources couvrent des cohortes
-  et des périmètres différents.
-- Les correspondances disciplinaires sont automatiques. Les blocs
-  disciplinaires sans correspondance restent à `null` dans le JSON.
-- InserSup fournit des effectifs et des informations de couverture par
-  établissement. Les taux pondérés par établissement, discipline ou type de diplôme
-  sont des indicateurs descriptifs, et non des taux officiels. Les
-  salaires pondérés sont des moyennes de médianes. Le taux d’emploi et
-  les médianes sont pondérés par les sortants. La part stable est pondérée
-  par les salariés. Leur nombre se retrouve en arrondissant le produit
-  du nombre de sortants par le taux d’emploi divisé par 100. Le script
-  vérifie la compatibilité avec la précision du taux. Un poids nul ou une
-  valeur absente exclut la ligne du calcul concerné.
-- Le fichier SISE nettoyé contient 590 258 diplômes. L’écart avec le brut
-  2021–2022 porte sur les HDR (1 504), PAREO et Dispositif rebond (540)
-  et les CPGE (30). Les effectifs affichés couvrent le périmètre nettoyé.
-- Pour chaque taux à 12 mois, le salaire et le nombre de diplômes SISE,
-  la carte privilégie la discipline. À défaut, elle affiche la valeur de
-  l’établissement avec la mention « Établissement entier ». Cette valeur
-  ne décrit pas la formation. Si les deux niveaux sont absents, la carte
-  consulte l’institution identifiée par `etablissement_id_paysage` lorsque
-  celui-ci correspond à un UAI distinct et unique du référentiel. Elle
-  précise son nom ou indique « Non disponible » en l’absence de valeur.
-  Ce lien concerne la formation et ne prouve pas une tutelle juridique.
-  Les UAI restent séparés. Les valeurs de contexte ne doivent pas être
-  additionnées sur les formations.
-- Sans code géographique, le bloc `loyers_commune_declaree` fournit un
-  contexte séparé si toutes les formations déclarent le même couple
-  commune et département, déjà vérifié pour un autre UAI dans la table
-  COG, avec un code unique dans les loyers du département. Le point GPS
-  de cet établissement reste non confirmé pour cette commune.
-- L’estimation pour un studio correspond au loyer d’annonce communal
-  au m² des logements de 1 à 2 pièces, multiplié par 30. Le ratio
-  loyer/salaire utilise uniquement le salaire disciplinaire.
