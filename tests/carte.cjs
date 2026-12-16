@@ -1,0 +1,123 @@
+// Exécuter avec node tests/carte.cjs. Seuls le DOM et Leaflet sont simulés.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const lire = nom => fs.readFileSync(path.join(__dirname, "../output", nom), "utf8");
+const html = lire("carte.html");
+const script = html.split("<script>").pop().split("</script>")[0];
+const elements = new Map();
+const document = {
+  getElementById(id) {
+    if (!elements.has(id)) elements.set(id, {
+      value: "", addEventListener(type, cb) { this[type] = cb; }
+    });
+    return elements.get(id);
+  }
+};
+const couche = () => ({addTo() {}, setView() {return this;}, addLayer() {},
+  bindTooltip() {return this;}, on(type, cb) {this[type] = cb;}, setIcon() {},
+  clearLayers() {}, addLayers(points) {this.points = points;}});
+const L = {map: couche, marker: couche, tileLayer: couche, control: {layers: couche},
+  markerClusterGroup: couche, divIcon: couche};
+const api = new Function("document", "L", script +
+  "\nreturn {DONNEES, index, parUai, el, afficher, groupe, insertionDiplomes, nombre};")(document, L);
+const {index, parUai, el, afficher, groupe, insertionDiplomes, nombre} = api;
+assert.deepEqual(api.DONNEES, JSON.parse(lire("etablissements_2022.geojson")));
+const cles = ["taux_emploi_12m_pondere", "taux_emploi_stable_12m_pondere",
+  "salaire_median_12m_pondere", "nb_diplomes"];
+const bilan = cles.map(() => [0, 0, 0, 0]);
+let formations = 0;
+const attendues = new Map(), rendus = new Map(), origines = new Set();
+const principal = () => el("indicateurs-formation").innerHTML.split("<details><summary>Institution de rattachement")[0];
+function choisir(code) {
+  el("formation-selection").value = code;
+  el("formation-selection").change();
+  return principal();
+}
+for (const {p, marqueur} of index) {
+  if (marqueur) marqueur.click();
+  else {
+    el("sans-point").value = p.uai;
+    el("sans-point").change();
+  }
+  const panneau = el("details-etablissement").innerHTML +
+    (el("details-etablissement").innerHTML.includes('id="formation-selection"') ? principal() : "");
+  assert(panneau.includes(p.uai));
+  const loyer = (p.loyers_commune_declaree || p).loyer_1_2_pieces_eur_m2;
+  if (!p.formations.length && loyer != null) assert(panneau.includes(nombre(loyer, 2) + " €/m²"));
+  if (!p.formations.length) assert(panneau.includes(insertionDiplomes(p)));
+  for (const f of p.formations) {
+    formations++;
+    const rendu = choisir(f.code_formation);
+    if (f.uai_institution) {
+      if (!attendues.has(f.uai_institution)) attendues.set(f.uai_institution, []);
+      attendues.get(f.uai_institution).push(f.code_formation);
+      origines.add(p.uai);
+      assert(el("indicateurs-formation").innerHTML.includes(insertionDiplomes(parUai.get(f.uai_institution))));
+      rendus.set(f.code_formation, rendu.replace("Formation directe ·", "Composante ·"));
+    }
+    if (loyer != null) assert(rendu.includes(nombre(loyer, 2) + " €/m²"));
+    assert.equal(rendu.split("<h3>").length, 5);
+    const sections = rendu.split("<section>").slice(1);
+    const lignes = sections.slice(1, 3).flatMap(s => s.split("<dt>").slice(1));
+    const comparaison = sections[0].split("<details>")[1] || "";
+    assert.equal(comparaison.includes("Taux d’accès"), p.taux_acces_pondere_pct != null && f.taux_acces_pct !== p.taux_acces_pondere_pct);
+    assert.equal(comparaison.includes("Candidatures par place"), p.pression_globale != null && f.pression !== p.pression_globale);
+    cles.forEach((cle, i) => {
+      const valeurs = [f[i === 3 ? "nb_diplomes_discipline" : cle], p[cle],
+        parUai.get(f.uai_institution)?.[cle]];
+      const niveau = valeurs.findIndex(v => v != null);
+      bilan[i][niveau < 0 ? 3 : niveau]++;
+      const ligne = lignes[i].split("</dd>")[0];
+      if (niveau < 0) assert(ligne.includes("Non disponible"));
+      else {
+        const origine = sections[i === 3 ? 2 : 1].split("<dl>")[0] + ligne;
+        assert(origine.includes(["Discipline ·", "Établissement entier", "Institution de rattachement ·"][niveau]));
+        if (niveau === 2) assert(rendu.includes("ni la formation ni la composante"));
+        assert(ligne.includes("<dd>" + nombre(valeurs[niveau], i < 2 ? 1 : 0)));
+      }
+    });
+  }
+}
+assert.equal(formations, 13644);
+assert.equal(index.length, 4071);
+assert.equal(attendues.size, 95);
+assert.equal(origines.size, 409);
+assert.equal(rendus.size, 2046);
+assert.equal(attendues.get("0912408Y").length, 51);
+for (const [uai, codes] of attendues) {
+  const entree = index.find(e => e.p.uai === uai);
+  entree.marqueur.click();
+  const panneau = el("details-etablissement").innerHTML;
+  const options = [...panneau.matchAll(/<option value="([^"]+)">/g)].map(m => m[1]);
+  const directs = entree.p.formations.map(f => f.code_formation);
+  assert.deepEqual(options.sort(), [...directs, ...codes].sort());
+  assert.equal(new Set(options).size, options.length);
+  assert(choisir("").includes(insertionDiplomes(entree.p)));
+  for (const code of codes) assert.equal(choisir(code), rendus.get(code), code);
+}
+el("recherche").value = "0912408Y";
+el("recherche-formation").value = "BUT informatique Orsay";
+afficher();
+assert.equal(groupe.points.length, 1);
+groupe.points[0].click();
+assert.equal(el("formation-selection").value, "10902");
+assert(principal().includes("0910923J"));
+el("reinit").click();
+assert(insertionDiplomes({nb_diplomes: 4}, {nb_diplomes_discipline: 0}).includes("<dd>0</dd>"));
+el("recherche").value = "0911986P";
+afficher();
+assert.equal(groupe.points.length, 1);
+groupe.points[0].click();
+assert(el("indicateurs-formation").innerHTML.includes("Institution de rattachement · Université Paris-Saclay"));
+el("type-formation").value = "BTS";
+afficher();
+assert.equal(groupe.points.length, 0);
+assert(!el("details-etablissement").innerHTML.includes("0911986P"));
+el("reinit").click();
+assert.equal(groupe.points.length, api.DONNEES.features.length);
+el("region").value = "Île-de-France";
+afficher();
+assert.equal(groupe.points.length, index.filter(e => e.marqueur &&
+  ["Ile-de-France", "Île-de-France"].includes(e.p.region)).length);
+console.log(index.length, "fiches,", formations, "formations. Discipline, établissement, institution, absence", bilan);

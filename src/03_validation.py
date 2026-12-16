@@ -149,7 +149,54 @@ for e in etabs:
 print(f"  {nb_ratios} ratios renseignes, {len(codes_formations) - nb_ratios} valeurs null")
 
 # 4. coherence avec le GeoJSON
+with (racine_projet / "data/raw/fr-esr-parcoursup_2022.csv").open(encoding="utf-8-sig", newline="") as fichier:
+    sources = {r["cod_aff_form"]: r for r in csv.DictReader(fichier, delimiter=";")}
+if set(sources) != set(codes_formations) or len(sources) != 13644:
+    erreurs.append("Perte de formations Parcoursup 2022")
+paysage = {e["identite"]["id_paysage"]: e["uai"] for e in etabs if e["identite"]["id_paysage"]}
+communes = {(r["commune"], r["code_departement"], r["code_commune"]) for r in preuves.values()}
+for e in etabs:
+    contexte = e["loyers_commune_declaree"]
+    if contexte:
+        code = contexte["code_commune"]
+        if e["identite"]["code_commune"] or code not in loyers or (
+            contexte["loyer_studio_30m2_estime_eur"] != round(loyers[code] * 30)
+        ):
+            erreurs.append(f"{e['uai']} : contexte locatif incorrect")
+    for f in e["formations"]:
+        r = sources[f["code_formation"]]
+        parent = paysage.get(r["etablissement_id_paysage"])
+        if (f["uai_source"] != r["Code UAI de l'établissement"]
+                or f["etablissement_id_paysage"] != (r["etablissement_id_paysage"] or None)
+                or f["composante_id_paysage"] != (r["composante_id_paysage"] or None)
+                or f["uai_institution"] != (parent if parent != e["uai"] else None)):
+            erreurs.append(f"{f['code_formation']} : rattachement incorrect")
+        if contexte and (f["commune"] != contexte["nom_commune"] or
+                         (f["commune"], e["identite"]["code_departement"], code) not in communes):
+            erreurs.append(f"{f['code_formation']} : commune declaree incoherente")
+        p = f["parcoursup"]
+        pression = round(p["nb_candidats"] / p["capacite"], 2) if (p["capacite"] or 0) > 0 and p["nb_candidats"] is not None else None
+        if p["pression"] != pression:
+            erreurs.append(f"{f['code_formation']} : pression incorrecte")
+
 print("\n4. GEOJSON")
+hors_carte = geojson["sans_point"]
+if sorted(p["uai"] for p in hors_carte) != sorted(e["uai"] for e in etabs if not e["couverture"]["coordonnees"]):
+    erreurs.append("Liste des etablissements sans coordonnees incorrecte")
+par_uai = {e["uai"]: e for e in etabs}
+for p in hors_carte + [f["properties"] for f in geojson["features"]]:
+    e = par_uai[p["uai"]]
+    for bloc, cles in [
+        ("insertion", ("taux_emploi_12m_pondere", "taux_emploi_stable_12m_pondere", "salaire_median_12m_pondere")),
+        ("diplomes", ("nb_diplomes",)),
+        ("selectivite", ("pression_globale", "taux_acces_pondere_pct", "statut_parcoursup")),
+        ("indicateurs_calcules", ("loyer_studio_30m2_estime_eur",)),
+    ]:
+        for cle in cles:
+            if p[cle] != (e[bloc] or {}).get(cle):
+                erreurs.append(f"{p['uai']} : {cle} different du JSON")
+    if p["loyers_commune_declaree"] != e["loyers_commune_declaree"]:
+        erreurs.append(f"{p['uai']} : contexte locatif different")
 # etablissements avec coordonnees, points du GeoJSON
 avec_coords = {e["uai"]: e for e in etabs if e["identite"]["latitude"] is not None}
 points = {f["properties"]["uai"]: f for f in geojson["features"]}
@@ -175,6 +222,10 @@ else:
             ratio = formation["ratio_loyer_salaire_discipline"] or {}
             attendu = {
                 **{cle: formation[cle] for cle in ("code_formation", "filiere", "type_formation", "specialite")},
+                **{cle: formation[cle] for cle in ("uai_source", "uai_institution", "composante_id_paysage", "etablissement_id_paysage", "commune", "selectivite")},
+                "discipline": formation["discipline"]["libelle"],
+                "pression": formation["parcoursup"]["pression"],
+                "nb_propositions": formation["parcoursup"]["nb_propositions"],
                 "code_secteur_disciplinaire": formation["discipline"]["code"],
                 **{cle: formation["parcoursup"][cle] for cle in ("capacite", "nb_candidats", "taux_acces_pct")},
                 **{cle: insertion.get(cle) for cle in (

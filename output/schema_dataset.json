@@ -213,6 +213,7 @@
      "insertion",
      "diplomes",
      "marche_locatif",
+     "loyers_commune_declaree",
      "indicateurs_calcules",
      "formations"
     ],
@@ -703,6 +704,32 @@
         "description": "Sortants couverts par un salaire a 12 mois",
         "minimum": 0
        },
+       "taux_emploi_12m_pondere": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "description": "Etablissement - Taux d'emploi a 12 mois (%)",
+        "minimum": 0,
+        "maximum": 100
+       },
+       "taux_emploi_stable_12m_pondere": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "description": "Etablissement - Taux d'emploi stable a 12 mois (%)",
+        "minimum": 0,
+        "maximum": 100
+       },
+       "salaire_median_12m_pondere": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "description": "Etablissement - Salaire (moyenne ponderee des medianes)",
+        "minimum": 0
+       },
        "par_type_diplome": {
         "type": "array",
         "description": "Detail par type de diplome",
@@ -782,6 +809,9 @@
        "nb_sortants_12m",
        "nb_sortants_12m_avec_taux",
        "nb_sortants_12m_avec_salaire",
+       "taux_emploi_12m_pondere",
+       "taux_emploi_stable_12m_pondere",
+       "salaire_median_12m_pondere",
        "par_type_diplome",
        "provenance"
       ],
@@ -888,6 +918,81 @@
        "nb_diplomes_internationaux",
        "part_internationaux_pct",
        "par_niveau",
+       "provenance"
+      ],
+      "additionalProperties": false
+     },
+     "loyers_commune_declaree": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "description": "Contexte communal sans verification du point GPS",
+      "properties": {
+       "code_commune": {
+        "type": "string",
+        "description": "Code de la commune declaree"
+       },
+       "nom_commune": {
+        "type": "string",
+        "description": "Commune Parcoursup"
+       },
+       "loyer_1_2_pieces_eur_m2": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "description": "Annonce 1-2 pieces",
+        "minimum": 0
+       },
+       "loyer_3_pieces_plus_eur_m2": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "description": "Annonce 3 pieces et plus",
+        "minimum": 0
+       },
+       "loyer_studio_30m2_estime_eur": {
+        "type": [
+         "number",
+         "null"
+        ],
+        "description": "Estimation 30 m2",
+        "minimum": 0
+       },
+       "provenance": {
+        "type": "object",
+        "description": "Provenance de l'information",
+        "properties": {
+         "source": {
+          "type": "string",
+          "description": "Identifiant de la source (voir metadonnees.sources) ou combinaison de sources"
+         },
+         "annee": {
+          "type": "integer",
+          "description": "Annee de reference",
+          "minimum": 2000
+         },
+         "methode": {
+          "type": "string",
+          "description": "Cle de metadonnees.methodes decrivant le calcul ou la jointure"
+         }
+        },
+        "required": [
+         "source",
+         "annee",
+         "methode"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "required": [
+       "code_commune",
+       "nom_commune",
+       "loyer_1_2_pieces_eur_m2",
+       "loyer_3_pieces_plus_eur_m2",
+       "loyer_studio_30m2_estime_eur",
        "provenance"
       ],
       "additionalProperties": false
@@ -1023,6 +1128,31 @@
         "code_formation": {
          "type": "string",
          "description": "Code de formation Parcoursup"
+        },
+        "uai_source": {
+         "type": "string",
+         "description": "UAI Parcoursup avant regroupement"
+        },
+        "etablissement_id_paysage": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "description": "Identifiant Parcoursup de l'institution"
+        },
+        "composante_id_paysage": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "description": "Identifiant Parcoursup de la composante"
+        },
+        "uai_institution": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "description": "UAI distinct selon institution_parcoursup"
         },
         "filiere": {
          "type": "string",
@@ -1424,6 +1554,10 @@
        },
        "required": [
         "code_formation",
+        "uai_source",
+        "etablissement_id_paysage",
+        "composante_id_paysage",
+        "uai_institution",
         "filiere",
         "type_formation",
         "specialite",

@@ -1,5 +1,5 @@
 ======================================================================
-RAPPORT DE JOINTURES - genere le 2026-12-14
+RAPPORT DE JOINTURES - genere le 2026-12-16
 ======================================================================
 
 1. LECTURE DES FICHIERS
@@ -50,6 +50,8 @@ RAPPORT DE JOINTURES - genere le 2026-12-14
   (pas de controle numerique : sortants InserSup et diplomes SISE n'ont pas le meme perimetre)
 
 7. CONSTRUCTION DU JSON
-  dataset_enseignement_superieur_2022.json : 4071 etablissements, 13644 formations, 24.9 Mo
+  Formations avec institution Paysage distincte : 2046
+  Contextes locatifs declares hors jointure GPS : 126
+  dataset_enseignement_superieur_2022.json : 4071 etablissements, 13644 formations, 27.2 Mo
   etablissements_2022.geojson : 4007 points
   schema_dataset.json ecrit

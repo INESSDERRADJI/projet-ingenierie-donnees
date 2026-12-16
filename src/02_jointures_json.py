@@ -21,7 +21,7 @@ dossier_sortie = racine_projet / "output"
 INCLURE_PARCOURSUP_SEUL = True   # True : on garde aussi les etablissements presents seulement dans Parcoursup
 SURFACE_STUDIO_M2 = 30            # surface du studio pour estimer le loyer
 ANNEE = 2022
-VERSION = "1.2"
+VERSION = "1.4"
 
 METADONNEES = {
     "titre": "Etablissements de l'enseignement superieur francais : selectivite, "
@@ -106,11 +106,37 @@ METADONNEES = {
         "agregation_parcoursup": "Agregation des formations de l'etablissement : capacite, candidats "
                                  "et propositions sommes ; pression = candidats / capacite ; taux "
                                  "d'acces = moyenne ponderee par le nombre de candidats.",
-        "couverture_insersup": "Effectifs InserSup et effectifs couverts a 12 mois par etablissement.",
-        "moyenne_ponderee_insersup": "Taux et salaires medians ponderes par le nombre de sortants, "
-                                     "par secteur disciplinaire ou type de diplome. Le salaire est une moyenne "
-                                     "ponderee de medianes.",
-        "somme_sise": "Somme des diplomes delivres ; parts calculees sur les lignes dont l'effectif est renseigne.",
+        "couverture_insersup": "Effectifs InserSup et effectifs couverts a 12 mois par etablissement. Indicateurs selon moyenne_ponderee_insersup.",
+        "moyenne_ponderee_insersup": (
+            "Par etablissement, secteur ou type de diplome, promotion 2022. Taux d'emploi et medianes "
+            "de salaire ponderes par les sortants. Part stable ponderee par les salaries, effectif "
+            "entier retrouve par arrondi de sortants x taux d'emploi / 100 si compatible avec le taux "
+            "publie a deux decimales et moins de 10 000 sortants. Valeurs manquantes et poids nuls "
+            "exclus par indicateur. Le salaire est une moyenne de medianes."
+        ),
+        "affichage_carte": (
+            "Pour chaque indicateur InserSup a 12 mois (emploi, emploi stable, salaire) et le nombre "
+            "de diplomes SISE, afficher la valeur disciplinaire si renseignee, sinon celle de "
+            "l'etablissement (UAI principal), puis de l'institution Paysage liee a cette formation. "
+            "Preciser la source et le niveau. Une valeur globale "
+            "ne decrit pas la formation. Sans valeur aux deux niveaux, afficher Non disponible. "
+            "Les null disciplinaires et le calcul du ratio loyer/salaire restent inchanges."
+        ),
+        "institution_parcoursup": (
+            "Parcoursup brut 2022 (fr-esr-parcoursup_2022.csv), cod_aff_form et UAI source controles. "
+            "etablissement_id_paysage identifie une institution unique du referentiel distincte de l'UAI "
+            "principal. composante_id_paysage est conserve si fourni. Lien limite a la formation, "
+            "sans fusion, transfert de loyer ni preuve de tutelle juridique."
+        ),
+        "commune_declaree": (
+            "A defaut de code, meme commune et departement declares par toutes les formations Parcoursup "
+            "2022, couple exact deja verifie dans la table COG pour un autre UAI et code unique dans "
+            "les loyers 2022 du departement. Contexte communal sans validation GPS du site, exclu du ratio."
+        ),
+        "parcoursup_formation": "Session 2022, valeurs source par cod_aff_form et UAI. Seule la pression "
+                                "est calculee : candidats / capacite strictement positive.",
+        "somme_sise": "Somme SISE 2021-22 du fichier nettoye, hors HDR, PAREO et Dispositif rebond et CPGE. "
+                      "Parts sur effectifs renseignes. Ne pas sommer les valeurs repetees sur les formations.",
         "jointure_code_commune": "Jointure sur le code commune INSEE fourni par le referentiel "
                                  "ou SISE. A defaut, code infere uniquement si verifie.",
         "inference_code_commune": (
@@ -137,7 +163,7 @@ METADONNEES = {
         "InserSup : promotion 2022, insertion observee a 12 mois. Carte des loyers : millesime 2022.",
         "Les formations et les diplomes relevent de cohortes et de perimetres differents. "
         "Les jointures disciplinaires associent un secteur dans un etablissement, sans equivalence de diplome.",
-        "Les taux InserSup ponderes sont des indicateurs descriptifs par discipline ou type de diplome.",
+        "Les taux InserSup ponderes sont des indicateurs descriptifs par etablissement, discipline ou type de diplome.",
         "Les loyers sont des loyers d'annonce par commune, pas par etablissement.",
         "Le matching des disciplines est automatique et volontairement prudent : beaucoup de formations "
         "Parcoursup n'ont pas de code discipline.",
@@ -348,6 +374,23 @@ base.loc[inference, "code_commune"] = candidats.loc[inference, "code_commune"]
 base.loc[inference, "code_commune_source"] = "inference_cog_2022"
 
 # jointure des loyers par code commune
+codes_declares = {}
+for ligne in preuves.itertuples():
+    cle = (ligne.commune, ligne.code_departement)
+    codes_declares.setdefault(cle, set()).add(ligne.code_commune)
+loyers_par_nom = {}
+for ligne in loyers.itertuples():
+    loyers_par_nom.setdefault(ligne.nom_commune, []).append(ligne)
+contexte = {}
+for uai, groupe in formations.groupby("uai_principal"):
+    lieux = groupe[["commune", "code_departement"]].drop_duplicates()
+    if len(lieux) != 1 or lieux.isna().any().any():
+        continue
+    nom, dep = lieux.iloc[0]
+    offres = [x for x in loyers_par_nom.get(nom, []) if x.code_commune.startswith(dep)]
+    if len(offres) == 1 and codes_declares.get((nom, dep)) == {offres[0].code_commune}:
+        contexte[uai] = offres[0]
+
 log("\n4. JOINTURE LOYERS (code commune)")
 loyers = prefixer(loyers.rename(columns={"code_commune": "uai_principal"}), "loy_")
 loyers = loyers.rename(columns={"uai": "code_commune"})
@@ -366,6 +409,20 @@ if len(non_trouves):
 base["loyer_studio_30m2_estime"] = base["loy_loyer_1_2_pieces"] * SURFACE_STUDIO_M2
 
 # 5. Formations (niveau fin)
+brut = pd.read_csv(racine_projet / "data/raw/fr-esr-parcoursup_2022.csv", sep=";", dtype=str,
+                   usecols=["Session", "Code UAI de l'établissement", "cod_aff_form",
+                            "etablissement_id_paysage", "composante_id_paysage"], encoding="utf-8-sig")
+brut = brut.rename(columns={"Session": "session", "Code UAI de l'établissement": "uai_source",
+                            "cod_aff_form": "code_formation", "etablissement_id_paysage": "id_etablissement",
+                            "composante_id_paysage": "id_composante"})
+assert brut["session"].eq(str(ANNEE)).all()
+assert set(brut.code_formation) == set(formations.code_formation)
+formations = formations.merge(brut, on="code_formation", validate="one_to_one")
+assert formations.uai_source.eq(formations.code_uai).all()
+paysage = base.dropna(subset=["ref_id_paysage"]).set_index("ref_id_paysage")
+assert paysage.index.is_unique
+formations["institution"] = formations.id_etablissement.map(paysage.uai)
+formations.loc[formations.institution == formations.uai_principal, "institution"] = None
 log("\n5. FORMATIONS ET INDICATEURS PAR DISCIPLINE")
 formations = formations.rename(columns={"uai_principal": "uai"})
 n_total = len(formations)
@@ -509,6 +566,9 @@ def bloc_insertion(r, types_is):
         "nb_sortants_12m": vi(r["is_nb_sortants_12m"]),
         "nb_sortants_12m_avec_taux": vi(r["is_nb_sortants_12m_avec_taux"]),
         "nb_sortants_12m_avec_salaire": vi(r["is_nb_sortants_12m_avec_salaire"]),
+        "taux_emploi_12m_pondere": v(r["is_taux_emploi_12m_pondere"], 1),
+        "taux_emploi_stable_12m_pondere": v(r["is_taux_emploi_stable_12m_pondere"], 1),
+        "salaire_median_12m_pondere": v(r["is_salaire_median_12m_pondere"], 0),
         "par_type_diplome": types_is.get(r["uai"], []),
         "provenance": prov("insersup", "couverture_insersup"),
     }
@@ -540,6 +600,19 @@ def bloc_loyers(r):
         "loyer_1_2_pieces_eur_m2": v(r["loy_loyer_1_2_pieces"], 2),
         "loyer_3_pieces_plus_eur_m2": v(r["loy_loyer_3_pieces_plus"], 2),
         "provenance": prov("loyers", "jointure_code_commune"),
+    }
+
+
+def loyer_declare(r):
+    offre = contexte.get(r["uai"])
+    if offre is None or pd.notna(r["code_commune"]) or offre.nom_commune != r["commune"]:
+        return None
+    return {
+        "code_commune": offre.code_commune, "nom_commune": offre.nom_commune,
+        "loyer_1_2_pieces_eur_m2": v(offre.loyer_1_2_pieces, 2),
+        "loyer_3_pieces_plus_eur_m2": v(offre.loyer_3_pieces_plus, 2),
+        "loyer_studio_30m2_estime_eur": v(offre.loyer_1_2_pieces * SURFACE_STUDIO_M2, 0),
+        "provenance": prov("parcoursup+loyers", "commune_declaree"),
     }
 
 
@@ -606,6 +679,10 @@ def bloc_formation(f, loyer_studio):
         }
     return {
         "code_formation": v(f["code_formation"]),
+        "uai_source": v(f["code_uai"]),
+        "etablissement_id_paysage": v(f["id_etablissement"]),
+        "composante_id_paysage": v(f["id_composante"]),
+        "uai_institution": v(f["institution"]),
         "filiere": v(f["filiere"]),
         "type_formation": v(f["type_formation"]),
         "specialite": v(f["specialite_formation"]),
@@ -619,7 +696,7 @@ def bloc_formation(f, loyer_studio):
             "nb_propositions": vi(f["nb_propositions"]),
             "taux_acces_pct": v(f["taux_acces"], 1),
             "pression": v(f["pression"], 2),
-            "provenance": prov("parcoursup", "rattachement_uai"),
+            "provenance": prov("parcoursup", "parcoursup_formation"),
         },
         "discipline": discipline,
         "niveau_appariement": f["niveau_appariement"],
@@ -655,10 +732,13 @@ for r in base.to_dict("records"):
         "insertion": bloc_insertion(r, types_is),
         "diplomes": bloc_diplomes(r, niveaux_si),
         "marche_locatif": bloc_loyers(r),
+        "loyers_commune_declaree": loyer_declare(r),
         "indicateurs_calcules": bloc_calcules(r),
         "formations": liste,
     })
 
+log(f"  Formations avec institution Paysage distincte : {formations.institution.notna().sum()}")
+log(f"  Contextes locatifs declares hors jointure GPS : {sum(e['loyers_commune_declaree'] is not None for e in etablissements)}")
 dataset = {"metadonnees": METADONNEES, "etablissements": etablissements}
 dataset["metadonnees"]["statistiques"] = {
     "nb_etablissements": len(etablissements),
@@ -677,24 +757,29 @@ log(f"  dataset_enseignement_superieur_2022.json : {len(etablissements)} etablis
 
 # 8. GeoJSON leger pour la carte
 features = []
+sans_point = []
 for e in etablissements:
     i = e["identite"]
-    if i["latitude"] is None or i["longitude"] is None:
-        continue
     s, d, m, c = (e["selectivite"] or {}), (e["diplomes"] or {}), \
         (e["marche_locatif"] or {}), (e["indicateurs_calcules"] or {})
     features.append({
         "type": "Feature",
-        "geometry": {"type": "Point", "coordinates": [i["longitude"], i["latitude"]]},
+        "geometry": {"type": "Point", "coordinates": [i["longitude"], i["latitude"]]} if e["couverture"]["coordonnees"] else None,
         "properties": {
             "uai": e["uai"], "nom": i["nom"], "type_etablissement": i["type_etablissement"],
             "statut": i["statut"], "commune": i["commune"], "region": i["region"],
             "site_web": i["site_web"],
             "code_commune": i["code_commune"],
             "origine_code_commune": i["provenance"]["origine_code_commune"],
+            "origine_coordonnees": i["provenance"]["origine_coordonnees"],
+            "loyers_commune_declaree": e["loyers_commune_declaree"],
+            "statut_parcoursup": s.get("statut_parcoursup"),
             "nb_formations": s.get("nb_formations"),
             "pression_globale": s.get("pression_globale"),
             "taux_acces_pondere_pct": s.get("taux_acces_pondere_pct"),
+            "taux_emploi_12m_pondere": (e["insertion"] or {}).get("taux_emploi_12m_pondere"),
+            "taux_emploi_stable_12m_pondere": (e["insertion"] or {}).get("taux_emploi_stable_12m_pondere"),
+            "salaire_median_12m_pondere": (e["insertion"] or {}).get("salaire_median_12m_pondere"),
             "nb_diplomes": d.get("nb_diplomes"),
             "loyer_1_2_pieces_eur_m2": m.get("loyer_1_2_pieces_eur_m2"),
             "loyer_3_pieces_plus_eur_m2": m.get("loyer_3_pieces_plus_eur_m2"),
@@ -703,6 +788,10 @@ for e in etablissements:
             "formations": [
                 {
                     "code_formation": f["code_formation"],
+                    **{k: f[k] for k in ("uai_source", "uai_institution", "composante_id_paysage", "etablissement_id_paysage", "commune", "selectivite")},
+                    "discipline": f["discipline"]["libelle"],
+                    "pression": f["parcoursup"]["pression"],
+                    "nb_propositions": f["parcoursup"]["nb_propositions"],
                     "filiere": f["filiere"],
                     "type_formation": f["type_formation"],
                     "specialite": f["specialite"],
@@ -722,8 +811,10 @@ for e in etablissements:
             ],
         },
     })
+    if not e["couverture"]["coordonnees"]:
+        sans_point.append(features.pop()["properties"])
 with open(dossier_sortie / "etablissements_2022.geojson", "w", encoding="utf-8") as fichier:
-    json.dump({"type": "FeatureCollection", "features": features}, fichier, ensure_ascii=False)
+    json.dump({"type": "FeatureCollection", "features": features, "sans_point": sans_point}, fichier, ensure_ascii=False)
 log(f"  etablissements_2022.geojson : {len(features)} points")
 
 # 9. Schema JSON
@@ -819,7 +910,7 @@ SCHEMA = {
         "etablissements": {"type": "array", "items": {
             "type": "object",
             "required": ["uai", "identite", "couverture", "selectivite", "insertion", "diplomes",
-                         "marche_locatif", "indicateurs_calcules", "formations"],
+                         "marche_locatif", "loyers_commune_declaree", "indicateurs_calcules", "formations"],
             "additionalProperties": False,
             "properties": {
                 "uai": {"type": "string", "pattern": "^(?:[0-9]{7}|T[0-9]{6})[A-Z]$",
@@ -877,6 +968,9 @@ SCHEMA = {
                     "nb_sortants_6m": I("Sortants a 6 mois"), "nb_sortants_12m": I("Sortants a 12 mois"),
                     "nb_sortants_12m_avec_taux": I("Sortants couverts par un taux d'emploi a 12 mois"),
                     "nb_sortants_12m_avec_salaire": I("Sortants couverts par un salaire a 12 mois"),
+                    "taux_emploi_12m_pondere": N("Etablissement - Taux d'emploi a 12 mois (%)", 0, 100),
+                    "taux_emploi_stable_12m_pondere": N("Etablissement - Taux d'emploi stable a 12 mois (%)", 0, 100),
+                    "salaire_median_12m_pondere": N("Etablissement - Salaire (moyenne ponderee des medianes)", 0),
                     "par_type_diplome": {"type": "array", "description": "Detail par type de diplome",
                                          "items": O({
                                              "type_diplome": S("Type de diplome", False),
@@ -897,6 +991,14 @@ SCHEMA = {
                                    "description": "Diplomes par regroupement (Licence, Master, Doctorat...)"},
                     "provenance": PROV,
                 }, "Diplomes delivres (SISE)", nullable=True),
+                "loyers_commune_declaree": O({
+                    "code_commune": S("Code de la commune declaree", False),
+                    "nom_commune": S("Commune Parcoursup", False),
+                    "loyer_1_2_pieces_eur_m2": N("Annonce 1-2 pieces", 0),
+                    "loyer_3_pieces_plus_eur_m2": N("Annonce 3 pieces et plus", 0),
+                    "loyer_studio_30m2_estime_eur": N("Estimation 30 m2", 0),
+                    "provenance": PROV,
+                }, "Contexte communal sans verification du point GPS", nullable=True),
                 "marche_locatif": O({
                     "code_commune": S("Code commune INSEE", False),
                     "nom_commune": S("Nom de la commune"),
@@ -912,6 +1014,10 @@ SCHEMA = {
                 "formations": {"type": "array", "description": "Formations Parcoursup de l'etablissement",
                                "items": O({
                                    "code_formation": S("Code de formation Parcoursup", False),
+                                   "uai_source": S("UAI Parcoursup avant regroupement", False),
+                                   "etablissement_id_paysage": S("Identifiant Parcoursup de l'institution"),
+                                   "composante_id_paysage": S("Identifiant Parcoursup de la composante"),
+                                   "uai_institution": S("UAI distinct selon institution_parcoursup"),
                                    "filiere": S("Filiere", False),
                                    "type_formation": S("Type de formation (debut de la filiere)"),
                                    "specialite": S("Specialite de la formation"),

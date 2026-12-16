@@ -167,23 +167,38 @@ en_nombres(insersup, [
 insersup = insersup.dropna(subset=["uai_principal"]).copy()
 
 
-# moyennes ponderees par le nombre de sortants
-def agreger_insersup(df, cles, *, avec_moyennes=True):
+# Le taux stable porte sur les salaries. Ne pas reconstruire de taux masque.
+for mois in ("6m", "12m"):
+    sortants = insersup[f"nb_sortants_{mois}"]
+    emploi = insersup[f"taux_emploi_{mois}"]
+    stable = insersup[f"taux_emploi_stable_{mois}"]
+    salaries = (sortants * emploi / 100).round()
+    # Avec deux decimales, un effectif < 10 000 rend l'entier compatible unique.
+    valide = sortants.between(1, 9999) & (100 * salaries / sortants - emploi).abs().le(0.005001)
+    if (stable.notna() & ~valide).any():
+        raise ValueError(f"Denominateur de l'emploi stable ambigu a {mois}")
+    insersup[f"salaries_{mois}"] = salaries.where(valide)
+
+
+def agreger_insersup(df, cles, *, avec_taux_6m=True):
     res = df.groupby(cles).agg(
         nb_lignes_insersup=("code_uai", "size"),
         nb_diplomes_distincts=("code_diplome_sise", "nunique"),
         nb_sortants_6m=("nb_sortants_6m", somme),
         nb_sortants_12m=("nb_sortants_12m", somme),
     )
-    if avec_moyennes:
+    if avec_taux_6m:
         for nom, valeur, poids in [
             ("taux_emploi_6m_pondere", "taux_emploi_6m", "nb_sortants_6m"),
-            ("taux_emploi_stable_6m_pondere", "taux_emploi_stable_6m", "nb_sortants_6m"),
-            ("taux_emploi_12m_pondere", "taux_emploi_12m", "nb_sortants_12m"),
-            ("taux_emploi_stable_12m_pondere", "taux_emploi_stable_12m", "nb_sortants_12m"),
-            ("salaire_median_12m_pondere", "salaire_median_12m", "nb_sortants_12m"),
+            ("taux_emploi_stable_6m_pondere", "taux_emploi_stable_6m", "salaries_6m"),
         ]:
             res = res.join(moyenne_ponderee(df, cles, valeur, poids, nom))
+    for nom, valeur, poids in [
+        ("taux_emploi_12m_pondere", "taux_emploi_12m", "nb_sortants_12m"),
+        ("taux_emploi_stable_12m_pondere", "taux_emploi_stable_12m", "salaries_12m"),
+        ("salaire_median_12m_pondere", "salaire_median_12m", "nb_sortants_12m"),
+    ]:
+        res = res.join(moyenne_ponderee(df, cles, valeur, poids, nom))
     # sortants couverts par un taux ou un salaire
     for nom, valeur in [
         ("nb_sortants_12m_avec_taux", "taux_emploi_12m"),
@@ -195,8 +210,8 @@ def agreger_insersup(df, cles, *, avec_moyennes=True):
     return res.reset_index()
 
 
-# identite et effectifs par etablissement
-etab_is = agreger_insersup(insersup, ["uai_principal"], avec_moyennes=False)
+# identite, effectifs et indicateurs a 12 mois par etablissement
+etab_is = agreger_insersup(insersup, ["uai_principal"], avec_taux_6m=False)
 identite_is = insersup.groupby("uai_principal").agg(
     nom=("etablissement", mode), region=("region", mode), code_region=("code_region", mode)
 ).reset_index()
@@ -216,7 +231,7 @@ ecrire(
     agreger_insersup(i_secteur, ["uai_principal", "code_secteur_disciplinaire"]),
     "insersup_uai_secteur.csv", cle=["uai_principal", "code_secteur_disciplinaire"],
 )
-print("  Taux et salaires ponderes par les sortants, par secteur et type de diplome.")
+print("  Ponderation par les sortants, ou par les salaries pour la part stable.")
 
 
 # 4. SISE
