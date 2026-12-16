@@ -28,7 +28,7 @@ const cles = ["taux_emploi_12m_pondere", "taux_emploi_stable_12m_pondere",
 const bilan = cles.map(() => [0, 0, 0, 0]);
 let formations = 0;
 const attendues = new Map(), rendus = new Map(), origines = new Set();
-const principal = () => el("indicateurs-formation").innerHTML.split("<details><summary>Institution de rattachement")[0];
+const principal = () => el("indicateurs-formation").innerHTML;
 function choisir(code) {
   el("formation-selection").value = code;
   el("formation-selection").change();
@@ -53,14 +53,19 @@ for (const {p, marqueur} of index) {
       if (!attendues.has(f.uai_institution)) attendues.set(f.uai_institution, []);
       attendues.get(f.uai_institution).push(f.code_formation);
       origines.add(p.uai);
-      assert(el("indicateurs-formation").innerHTML.includes(insertionDiplomes(parUai.get(f.uai_institution))));
+      assert(rendu.includes("Rattaché à : " + parUai.get(f.uai_institution).nom.replaceAll("&", "&amp;").replaceAll("'", "&#39;")));
       rendus.set(f.code_formation, rendu.replace("Formation directe ·", "Composante ·"));
     }
     if (loyer != null) assert(rendu.includes(nombre(loyer, 2) + " €/m²"));
     assert.equal(rendu.split("<h3>").length, 5);
     const sections = rendu.split("<section>").slice(1);
     const lignes = sections.slice(1, 3).flatMap(s => s.split("<dt>").slice(1));
-    assert(!sections[0].includes("<details>"));
+    assert(!rendu.includes("<details>") && !rendu.includes("Les chiffres de l’institution"));
+    assert(sections[1].includes("Salaire net mensuel indicatif"));
+    assert(sections[2].includes("Nombre de diplômes"));
+    const niveaux = new Set(cles.slice(0, 3).map(k => f[k] != null ? 0 : p[k] != null ? 1 :
+      parUai.get(f.uai_institution)?.[k] != null ? 2 : null).filter(v => v != null));
+    assert.equal(sections[1].includes('class="niveau"'), niveaux.size > 1);
     cles.forEach((cle, i) => {
       const valeurs = [f[i === 3 ? "nb_diplomes_discipline" : cle], p[cle],
         parUai.get(f.uai_institution)?.[cle]];
@@ -70,8 +75,7 @@ for (const {p, marqueur} of index) {
       if (niveau < 0) assert(ligne.includes("Non disponible"));
       else {
         const origine = sections[i === 3 ? 2 : 1].split("<dl>")[0] + ligne;
-        assert(origine.includes(["Discipline ·", "Établissement entier", "Institution de rattachement ·"][niveau]));
-        if (niveau === 2) assert(rendu.includes("ni la formation ni la composante"));
+        assert(origine.includes(["Discipline ·", "Établissement entier", "Institution de rattachement entière"][niveau]));
         assert(ligne.includes("<dd>" + nombre(valeurs[niveau], i < 2 ? 1 : 0)));
       }
     });
@@ -100,7 +104,9 @@ for (const [uai, codes] of attendues) {
   const directs = entree.p.formations.map(f => f.code_formation);
   assert.deepEqual(options.sort(), [...directs, ...codes].sort());
   assert.equal(new Set(options).size, options.length);
-  assert(choisir("").includes(insertionDiplomes(entree.p)));
+  const vue = choisir("");
+  assert(vue.includes(insertionDiplomes(entree.p)));
+  assert.equal(vue.includes("Sélectionnez une formation pour consulter sa sélectivité"), directs.length === 0);
   for (const code of codes) assert.equal(choisir(code), rendus.get(code), code);
 }
 el("recherche").value = "0912408Y";
@@ -116,7 +122,7 @@ el("recherche").value = "0911986P";
 afficher();
 assert.equal(groupe.points.length, 1);
 groupe.points[0].click();
-assert(el("indicateurs-formation").innerHTML.includes("Institution de rattachement · Université Paris-Saclay"));
+assert(principal().includes("Rattaché à : Université Paris-Saclay"));
 el("type-formation").value = "BTS";
 afficher();
 assert.equal(groupe.points.length, 0);

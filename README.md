@@ -85,9 +85,9 @@ un DOM et des objets Leaflet simulés, sans requête réseau.
 La carte regroupe les formations directes et celles des composantes dans
 un même sélecteur, par établissement d’origine. La vue de l’établissement
 présente ses propres indicateurs. Lorsqu’une formation est sélectionnée,
-la carte consulte sa fiche d’origine, y compris pour les loyers. Depuis
-une composante, la rubrique repliable donne accès à la fiche de
-l’institution. Les liens inverses sont construits en mémoire sans ajouter
+la carte consulte sa fiche d’origine, y compris pour les loyers. La mention
+« Rattaché à » identifie l’institution de la composante.
+Les liens inverses sont construits en mémoire sans ajouter
 de formation au JSON. La recherche de formation accepte aussi le code,
 la commune du site et le nom de l’établissement d’origine.
 

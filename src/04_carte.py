@@ -47,23 +47,18 @@ MODELE = r"""<!DOCTYPE html>
     border-left: 1px solid var(--trait); background: var(--fond); }
   #details-etablissement h2 { font-size: 15px; margin: 0 0 4px; }
   #details-etablissement section { border-top: 1px solid var(--trait); margin-top: 12px; padding-top: 8px; }
-  #details-etablissement h3 { margin: 0 0 5px; font-size: 13px; }
+  #details-etablissement h3 { margin: 0 0 5px; font-size: 14px; color: #15365c; }
   .point-etablissement { background: var(--couleur, #475569); border: 1px solid #222; border-radius: 50%; }
   /* couleurs : voir typesCouleur dans le script */
   .marker-cluster-small, .marker-cluster-medium, .marker-cluster-large { background-color: rgba(107,119,133,.35); }
   .marker-cluster-small div, .marker-cluster-medium div, .marker-cluster-large div
     { background-color: rgba(75,85,99,.85); color: #fff; font-weight: 600; }
-  .fiche h3 { margin: 0 0 2px; font-size: 14.5px; }
-  .fiche .sous { margin: 0 0 8px; }
-  .fiche h4 { margin: 10px 0 3px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--discret); }
+  .fiche .sous { margin: 0 0 8px; font-size: 12px; color: #52677e; }
   .fiche dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; font-size: 12.5px; }
-  .fiche dt { color: var(--discret); }
-  .fiche dd { margin: 0; text-align: right; font-weight: 600; }
-  .niveau { display: block; font-size: 11.5px; color: var(--discret); }
-  .fiche details { font-size: 12px; margin-top: 6px; color: var(--discret); }
-  .fiche summary { cursor: pointer; }
-  .fiche details dl { margin-top: 5px; }
-  .nd { color: #9aa5b1; font-weight: 400; font-style: italic; }
+  .fiche dt { color: #374151; }
+  .fiche dd { margin: 0; text-align: right; font-weight: 600; color: #000; }
+  .niveau { display: block; font-size: 11.5px; color: #52677e; }
+  .nd { color: #68717d; font-weight: 400; font-style: italic; }
   @media (max-width: 900px) {
     body { height: auto; min-height: 100%; grid-template-columns: 1fr; grid-template-rows: auto minmax(320px, 55vh) auto; }
     aside { border-right: 0; border-bottom: 1px solid var(--trait); }
@@ -170,7 +165,7 @@ function insertionDiplomes(p, f = {}) {
     const mesure = discipline ?? p[cle] ?? institution?.[cle] ?? null;
     const niveau = discipline != null ? "Discipline · " + (f.discipline || f.code_secteur_disciplinaire)
       : p[cle] != null ? "Établissement entier" + (f.uai_institution ? " · " + p.nom : "")
-      : mesure != null ? "Institution de rattachement · " + institution.nom : "";
+      : mesure != null ? "Institution de rattachement entière" : "";
     return {libelle, mesure, dec, unite, niveau};
   }
   function rubrique(titre, source, indicateurs) {
@@ -184,16 +179,17 @@ function insertionDiplomes(p, f = {}) {
   const emploi = [
     indicateur("Emploi salarié en France", "taux_emploi_12m_pondere", 1, " %"),
     indicateur("Part stable parmi les salariés", "taux_emploi_stable_12m_pondere", 1, " %"),
-    indicateur("Salaire net mensuel", "salaire_median_12m_pondere", 0, " €"),
+    indicateur("Salaire net mensuel indicatif", "salaire_median_12m_pondere", 0, " €"),
   ];
-  const diplomes = [indicateur("Total", "nb_diplomes")];
-  const note = [...emploi, ...diplomes].some(i => i.niveau.startsWith("Institution"))
-    ? '<p class="sous">Les chiffres de l’institution couvrent son ensemble. Ils ne mesurent ni la formation ni la composante.</p>' : "";
-  return note + rubrique("Insertion professionnelle", "InserSup 2022 · à 12 mois", emploi)
+  const diplomes = [indicateur("Nombre de diplômes", "nb_diplomes")];
+  return rubrique("Insertion professionnelle", "InserSup 2022 · à 12 mois", emploi)
     + rubrique("Diplômes délivrés", "SISE 2021–2022", diplomes);
 }
 
 function selectivite(p, f) {
+  if (!f && !p.formations.length && composantes.has(p.uai)) {
+    return '<section><h3>Sélectivité académique</h3><p class="sous">Sélectionnez une formation pour consulter sa sélectivité</p></section>';
+  }
   if (!f) return section("Sélectivité académique", "Parcoursup 2022 · " +
     (p.formations.length ? "formations directes" : "aucune formation directe"), p.formations.length ? [
       ["Candidatures par place", p.pression_globale, 2],
@@ -233,12 +229,9 @@ function afficherIndicateurs() {
   const site = f ? [origine.nom, f.commune, f.uai_source].filter(Boolean).join(" · ") : "";
   const provenance = f ? '<p class="sous">' + (origine === p ? "Formation directe" : "Composante") +
     " · " + echapper(site) + '</p>' : "";
-  const lien = institution && institution !== p
-    ? '<details><summary>Institution de rattachement · ' + echapper(institution.nom) +
-      '</summary><p class="sous">Vue de l’institution entière · ' + echapper(institution.uai) +
-      '</p>' + selectivite(institution) + insertionDiplomes(institution) + marcheLocatif(institution) + '</details>' : "";
-  el("indicateurs-formation").innerHTML = provenance + selectivite(origine, f) +
-    insertionDiplomes(origine, f) + marcheLocatif(origine, f) + lien;
+  const lien = institution ? '<p class="sous">Rattaché à : ' + echapper(institution.nom) + '</p>' : "";
+  el("indicateurs-formation").innerHTML = provenance + lien + selectivite(origine, f) +
+    insertionDiplomes(origine, f) + marcheLocatif(origine, f);
 }
 
 function afficherDetails() {
