@@ -158,9 +158,9 @@ function lignesHtml(lignes) {
     `<dt>${libelle}</dt><dd>${valeur(mesure, dec, unite)}</dd>`).join("") + '</dl>';
 }
 
-function section(titre, source, lignes, suite = "") {
+function section(titre, source, lignes) {
   const contenu = lignes.length ? lignesHtml(lignes) : '<span class="nd">Non disponible</span>';
-  return `<section><h3>${titre}</h3><p class="sous">${echapper(source)}</p>${contenu}${suite}</section>`;
+  return `<section><h3>${titre}</h3><p class="sous">${echapper(source)}</p>${contenu}</section>`;
 }
 
 function insertionDiplomes(p, f = {}) {
@@ -199,12 +199,6 @@ function selectivite(p, f) {
       ["Candidatures par place", p.pression_globale, 2],
       ["Taux d’accès", p.taux_acces_pondere_pct, 1, " %"],
     ] : []);
-  const comparaison = [
-    ["Candidatures par place", p.pression_globale, 2, "", f.pression],
-    ["Taux d’accès", p.taux_acces_pondere_pct, 1, " %", f.taux_acces_pct],
-  ].filter(([, v, , , formation]) => v != null && v !== formation);
-  const complement = comparaison.length
-    ? '<details><summary>Comparer avec l’établissement</summary>' + lignesHtml(comparaison) + '</details>' : "";
   const source = ["Parcoursup 2022", f.selectivite || "Formation", f.commune !== p.commune && f.commune].filter(Boolean).join(" · ");
   return section("Sélectivité académique", source, [
     ["Taux d’accès", f.taux_acces_pct, 1, " %"],
@@ -212,7 +206,7 @@ function selectivite(p, f) {
     ["Candidatures", f.nb_candidats],
     ["Candidatures par place", f.pression, 2],
     ["Propositions", f.nb_propositions],
-  ], complement);
+  ]);
 }
 
 function marcheLocatif(p, f = {}) {

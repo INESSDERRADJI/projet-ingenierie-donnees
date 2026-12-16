@@ -51,7 +51,7 @@ RAPPORT DE JOINTURES - genere le 2026-12-16
 
 7. CONSTRUCTION DU JSON
   Formations avec institution Paysage distincte : 2046
-  Contextes locatifs declares hors jointure GPS : 126
-  dataset_enseignement_superieur_2022.json : 4071 etablissements, 13644 formations, 27.2 Mo
+  Contextes locatifs declares hors jointure GPS : 525
+  dataset_enseignement_superieur_2022.json : 4071 etablissements, 13644 formations, 27.3 Mo
   etablissements_2022.geojson : 4007 points
   schema_dataset.json ecrit

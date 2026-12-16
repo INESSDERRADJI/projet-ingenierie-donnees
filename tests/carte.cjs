@@ -60,9 +60,7 @@ for (const {p, marqueur} of index) {
     assert.equal(rendu.split("<h3>").length, 5);
     const sections = rendu.split("<section>").slice(1);
     const lignes = sections.slice(1, 3).flatMap(s => s.split("<dt>").slice(1));
-    const comparaison = sections[0].split("<details>")[1] || "";
-    assert.equal(comparaison.includes("Taux d’accès"), p.taux_acces_pondere_pct != null && f.taux_acces_pct !== p.taux_acces_pondere_pct);
-    assert.equal(comparaison.includes("Candidatures par place"), p.pression_globale != null && f.pression !== p.pression_globale);
+    assert(!sections[0].includes("<details>"));
     cles.forEach((cle, i) => {
       const valeurs = [f[i === 3 ? "nb_diplomes_discipline" : cle], p[cle],
         parUai.get(f.uai_institution)?.[cle]];
@@ -80,6 +78,15 @@ for (const {p, marqueur} of index) {
   }
 }
 assert.equal(formations, 13644);
+const evry = parUai.get("0912417H");
+assert.equal(evry.loyers_commune_declaree.code_commune, "91228");
+assert.equal(evry.loyers_commune_declaree.loyer_studio_30m2_estime_eur, 544);
+for (const f of evry.formations) {
+  const fiche = rendus.get(f.code_formation);
+  assert(fiche.includes("Commune déclarée, GPS non confirmé"));
+  assert(fiche.includes("Évry-Courcouronnes"));
+  assert(fiche.includes("18,12 €/m²"));
+}
 assert.equal(index.length, 4071);
 assert.equal(attendues.size, 95);
 assert.equal(origines.size, 409);

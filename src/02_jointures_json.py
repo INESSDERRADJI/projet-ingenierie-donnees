@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from communes_declarees import codes_uniques, normaliser_commune
 
 racine_projet = Path(__file__).resolve().parents[1]
 dossier_harmonise = racine_projet / "data" / "harmonized"
@@ -130,8 +131,10 @@ METADONNEES = {
         ),
         "commune_declaree": (
             "A defaut de code, meme commune et departement declares par toutes les formations Parcoursup "
-            "2022, couple exact deja verifie dans la table COG pour un autre UAI et code unique dans "
-            "les loyers 2022 du departement. Contexte communal sans validation GPS du site, exclu du ratio."
+            "2022. Meme code unique dans le COG Insee 2022 (data/raw/commune_2022.csv, communes et "
+            "arrondissements municipaux) et les loyers du departement apres normalisation de la casse, "
+            "des accents, des espaces et de la ligature oe. Aucun arrondissement choisi pour une ville "
+            "seule. Contexte sans validation GPS du site, exclu du ratio."
         ),
         "parcoursup_formation": "Session 2022, valeurs source par cod_aff_form et UAI. Seule la pression "
                                 "est calculee : candidats / capacite strictement positive.",
@@ -374,22 +377,17 @@ base.loc[inference, "code_commune"] = candidats.loc[inference, "code_commune"]
 base.loc[inference, "code_commune_source"] = "inference_cog_2022"
 
 # jointure des loyers par code commune
-codes_declares = {}
-for ligne in preuves.itertuples():
-    cle = (ligne.commune, ligne.code_departement)
-    codes_declares.setdefault(cle, set()).add(ligne.code_commune)
-loyers_par_nom = {}
-for ligne in loyers.itertuples():
-    loyers_par_nom.setdefault(ligne.nom_commune, []).append(ligne)
+codes_declares = codes_uniques(racine_projet, METADONNEES["geographie_inference"]["cog"]["sha256"])
+loyers_par_code = {ligne.code_commune: ligne for ligne in loyers.itertuples()}
 contexte = {}
 for uai, groupe in formations.groupby("uai_principal"):
     lieux = groupe[["commune", "code_departement"]].drop_duplicates()
     if len(lieux) != 1 or lieux.isna().any().any():
         continue
     nom, dep = lieux.iloc[0]
-    offres = [x for x in loyers_par_nom.get(nom, []) if x.code_commune.startswith(dep)]
-    if len(offres) == 1 and codes_declares.get((nom, dep)) == {offres[0].code_commune}:
-        contexte[uai] = offres[0]
+    code = codes_declares.get((normaliser_commune(nom), dep))
+    if code:
+        contexte[uai] = loyers_par_code[code]
 
 log("\n4. JOINTURE LOYERS (code commune)")
 loyers = prefixer(loyers.rename(columns={"code_commune": "uai_principal"}), "loy_")
@@ -605,7 +603,9 @@ def bloc_loyers(r):
 
 def loyer_declare(r):
     offre = contexte.get(r["uai"])
-    if offre is None or pd.notna(r["code_commune"]) or offre.nom_commune != r["commune"]:
+    if offre is None or pd.notna(r["code_commune"]) or pd.isna(r["commune"]):
+        return None
+    if normaliser_commune(offre.nom_commune) != normaliser_commune(r["commune"]):
         return None
     return {
         "code_commune": offre.code_commune, "nom_commune": offre.nom_commune,

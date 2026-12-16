@@ -91,3 +91,10 @@ l’institution. Les liens inverses sont construits en mémoire sans ajouter
 de formation au JSON. La recherche de formation accepte aussi le code,
 la commune du site et le nom de l’établissement d’origine.
 
+- Sans code géographique, le bloc `loyers_commune_declaree` fournit un
+  contexte séparé si toutes les formations déclarent le même couple
+  commune et département. Ce couple doit désigner le même code unique
+  dans le COG Insee 2022 (`data/raw/commune_2022.csv`) et les loyers.
+  La comparaison neutralise casse, accents, espaces multiples et ligature œ.
+  Un arrondissement municipal doit être explicitement déclaré. Le point GPS
+  de cet établissement reste non confirmé pour cette commune.

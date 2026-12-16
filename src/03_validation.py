@@ -9,6 +9,7 @@ import json
 import sys
 from collections import Counter
 from pathlib import Path
+from communes_declarees import codes_uniques, normaliser_commune
 
 try:
     from jsonschema import Draft202012Validator
@@ -154,7 +155,7 @@ with (racine_projet / "data/raw/fr-esr-parcoursup_2022.csv").open(encoding="utf-
 if set(sources) != set(codes_formations) or len(sources) != 13644:
     erreurs.append("Perte de formations Parcoursup 2022")
 paysage = {e["identite"]["id_paysage"]: e["uai"] for e in etabs if e["identite"]["id_paysage"]}
-communes = {(r["commune"], r["code_departement"], r["code_commune"]) for r in preuves.values()}
+communes = codes_uniques(racine_projet, meta_geo["cog"]["sha256"])
 for e in etabs:
     contexte = e["loyers_commune_declaree"]
     if contexte:
@@ -171,8 +172,8 @@ for e in etabs:
                 or f["composante_id_paysage"] != (r["composante_id_paysage"] or None)
                 or f["uai_institution"] != (parent if parent != e["uai"] else None)):
             erreurs.append(f"{f['code_formation']} : rattachement incorrect")
-        if contexte and (f["commune"] != contexte["nom_commune"] or
-                         (f["commune"], e["identite"]["code_departement"], code) not in communes):
+        if contexte and (normaliser_commune(f["commune"]) != normaliser_commune(contexte["nom_commune"]) or
+                         communes.get((normaliser_commune(f["commune"]), e["identite"]["code_departement"])) != code):
             erreurs.append(f"{f['code_formation']} : commune declaree incoherente")
         p = f["parcoursup"]
         pression = round(p["nb_candidats"] / p["capacite"], 2) if (p["capacite"] or 0) > 0 and p["nb_candidats"] is not None else None
