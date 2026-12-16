@@ -38,11 +38,14 @@
   .marker-cluster-small, .marker-cluster-medium, .marker-cluster-large { background-color: rgba(107,119,133,.35); }
   .marker-cluster-small div, .marker-cluster-medium div, .marker-cluster-large div
     { background-color: rgba(75,85,99,.85); color: #fff; font-weight: 600; }
-  .fiche .sous { margin: 0 0 8px; font-size: 12px; color: #52677e; }
+  .fiche .sous, .niveau { font-size: 12.5px; line-height: 1.4; color: #455970; }
+  .fiche .sous { margin: 0 0 8px; }
   .fiche dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; font-size: 12.5px; }
-  .fiche dt { color: #374151; }
+  .fiche dt { color: #000; }
   .fiche dd { margin: 0; text-align: right; font-weight: 600; color: #000; }
-  .niveau { display: block; font-size: 11.5px; color: #52677e; }
+  .niveau { display: block; }
+  .fiche .global { color: #914000; font-weight: 500; }
+  .fiche .verifie { color: #14613e; font-weight: 500; }
   .nd { color: #68717d; font-weight: 400; font-style: italic; }
   @media (max-width: 900px) {
     body { height: auto; min-height: 100%; grid-template-columns: 1fr; grid-template-rows: auto minmax(320px, 55vh) auto; }
@@ -138,9 +141,10 @@ function lignesHtml(lignes) {
     `<dt>${libelle}</dt><dd>${valeur(mesure, dec, unite)}</dd>`).join("") + '</dl>';
 }
 
-function section(titre, source, lignes) {
+function section(titre, source, lignes, precision = "", style = "") {
   const contenu = lignes.length ? lignesHtml(lignes) : '<span class="nd">Non disponible</span>';
-  return `<section><h3>${titre}</h3><p class="sous">${echapper(source)}</p>${contenu}</section>`;
+  const origine = precision ? ` · <span class="${style}">${echapper(precision)}</span>` : "";
+  return `<section><h3>${titre}</h3><p class="sous">${echapper(source)}${origine}</p>${contenu}</section>`;
 }
 
 function insertionDiplomes(p, f = {}) {
@@ -150,16 +154,18 @@ function insertionDiplomes(p, f = {}) {
     const mesure = discipline ?? p[cle] ?? institution?.[cle] ?? null;
     const niveau = discipline != null ? "Discipline · " + (f.discipline || f.code_secteur_disciplinaire)
       : p[cle] != null ? "Établissement entier" + (f.uai_institution ? " · " + p.nom : "")
-      : mesure != null ? "Institution de rattachement entière" : "";
-    return {libelle, mesure, dec, unite, niveau};
+      : mesure != null ? "Données globales de " + institution.nom : "";
+    const style = discipline == null && mesure != null ? "global" : "";
+    return {libelle, mesure, dec, unite, niveau, style};
   }
   function rubrique(titre, source, indicateurs) {
     const niveaux = new Set(indicateurs.map(i => i.niveau).filter(Boolean));
-    if (niveaux.size === 1) source += " · " + [...niveaux][0];
-    return section(titre, source, indicateurs.map(({libelle, mesure, dec, unite, niveau}) => {
-      const origine = niveaux.size > 1 && niveau ? '<small class="niveau">' + echapper(niveau) + '</small>' : "";
+    const commun = niveaux.size === 1 ? indicateurs.find(i => i.niveau) : null;
+    return section(titre, source, indicateurs.map(({libelle, mesure, dec, unite, niveau, style}) => {
+      const origine = niveaux.size > 1 && niveau
+        ? `<small class="niveau"><span class="${style}">${echapper(niveau)}</span></small>` : "";
       return [libelle + origine, mesure, dec, unite];
-    }));
+    }), commun?.niveau, commun?.style);
   }
   const emploi = [
     indicateur("Emploi salarié en France", "taux_emploi_12m_pondere", 1, " %"),
@@ -202,8 +208,9 @@ function marcheLocatif(p, f = {}) {
   ];
   if (f.part_loyer_salaire_discipline_pct != null)
     lignes.push(["Loyer / salaire de la discipline", f.part_loyer_salaire_discipline_pct, 1, " %"]);
-  return section("Marché locatif", ["Carte des loyers 2022", origine, m.nom_commune || p.commune].filter(Boolean).join(" · "),
-    lignes.some(([, v]) => v != null) ? lignes : []);
+  const verifie = !p.loyers_commune_declaree && p.origine_code_commune === "inference_cog_2022";
+  return section("Marché locatif", "Carte des loyers 2022", lignes.some(([, v]) => v != null) ? lignes : [],
+    [origine, m.nom_commune || p.commune].filter(Boolean).join(" · "), verifie ? "verifie" : "");
 }
 
 function afficherIndicateurs() {

@@ -20,7 +20,7 @@ const couche = () => ({addTo() {}, setView() {return this;}, addLayer() {},
 const L = {map: couche, marker: couche, tileLayer: couche, control: {layers: couche},
   markerClusterGroup: couche, divIcon: couche};
 const api = new Function("document", "L", script +
-  "\nreturn {DONNEES, index, parUai, el, afficher, groupe, insertionDiplomes, nombre};")(document, L);
+  "\nreturn {DONNEES, index, parUai, el, afficher, groupe, insertionDiplomes, nombre, echapper};")(document, L);
 const {index, parUai, el, afficher, groupe, insertionDiplomes, nombre} = api;
 assert.deepEqual(api.DONNEES, JSON.parse(lire("etablissements_2022.geojson")));
 const cles = ["taux_emploi_12m_pondere", "taux_emploi_stable_12m_pondere",
@@ -59,6 +59,7 @@ for (const {p, marqueur} of index) {
     if (loyer != null) assert(rendu.includes(nombre(loyer, 2) + " €/m²"));
     assert.equal(rendu.split("<h3>").length, 5);
     const sections = rendu.split("<section>").slice(1);
+    assert.equal(sections[3].includes('class="verifie"'), !p.loyers_commune_declaree && p.origine_code_commune === "inference_cog_2022");
     const lignes = sections.slice(1, 3).flatMap(s => s.split("<dt>").slice(1));
     assert(!rendu.includes("<details>") && !rendu.includes("Les chiffres de l’institution"));
     assert(sections[1].includes("Salaire net mensuel indicatif"));
@@ -75,7 +76,9 @@ for (const {p, marqueur} of index) {
       if (niveau < 0) assert(ligne.includes("Non disponible"));
       else {
         const origine = sections[i === 3 ? 2 : 1].split("<dl>")[0] + ligne;
-        assert(origine.includes(["Discipline ·", "Établissement entier", "Institution de rattachement entière"][niveau]));
+        const libelle = niveau === 2 ? "Données globales de " + api.echapper(parUai.get(f.uai_institution).nom)
+          : niveau === 1 ? "Établissement entier" : "Discipline ·";
+        assert(origine.includes(niveau === 0 ? libelle : '<span class="global">' + libelle));
         assert(ligne.includes("<dd>" + nombre(valeurs[niveau], i < 2 ? 1 : 0)));
       }
     });
